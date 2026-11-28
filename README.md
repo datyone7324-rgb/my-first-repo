@@ -22,6 +22,18 @@ Toàn bộ map được dựng bằng code, nên không cần file `.rbxl` nào 
 
 ## Chạy thử trong Roblox Studio
 
+### Cách đơn giản nhất (không cần biết code)
+
+1. Cài [Roblox Studio](https://create.roblox.com/) và đăng nhập.
+2. Tải file `DontCastAShadow.rbxlx` trong repo này về máy.
+3. Mở file đó bằng Roblox Studio (File > Open from File).
+4. Bấm nút **Play** ở thanh trên cùng.
+5. Nếu có lỗi: vào View > Output, copy các dòng chữ đỏ và gửi cho Claude để sửa.
+
+File `DontCastAShadow.rbxlx` được tạo từ code bằng lệnh `python3 tools/build_place.py`. Mỗi lần sửa code, chạy lại lệnh này để cập nhật file.
+
+### Cách dành cho lập trình viên (Rojo)
+
 Cần [Rokit](https://github.com/rojo-rbx/rokit) (hoặc cài thẳng [Rojo](https://rojo.space) 7.4) và plugin Rojo trong Studio.
 
 Cài Rojo theo phiên bản ghi trong `rokit.toml`:
