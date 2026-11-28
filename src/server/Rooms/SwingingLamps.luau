@@ -8,6 +8,8 @@ local MapBuilder = require(script.Parent.Parent.MapBuilder)
 
 local SwingingLamps = {}
 SwingingLamps.Name = "SwingingLamps"
+SwingingLamps.DisplayName = "Hành lang đèn lắc"
+SwingingLamps.Objective = "Chờ luồng sáng lắc qua rồi mới nhảy."
 
 function SwingingLamps.build(ctx)
 	local R = Config.Room
@@ -37,7 +39,7 @@ function SwingingLamps.build(ctx)
 	end
 
 	MapBuilder.driftwoodPile(ctx, ctx.at(-15, R.DeckTop, 5))
-	MapBuilder.roomSign(ctx, "ĐÈN ĐANG ĐUNG ĐƯA.\nCHỜ LUỒNG SÁNG ĐI QUA RỒI HÃY NHẢY.")
+	MapBuilder.roomSign(ctx, "ĐÈN ĐANG ĐUNG ĐƯA", "Chờ luồng sáng đi qua rồi hãy nhảy.")
 
 	local room = {}
 	function room.update(_dt, now)

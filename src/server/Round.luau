@@ -9,6 +9,7 @@ local Monster = require(script.Parent.Monster)
 local Net = require(script.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 local ShadowSensor = require(script.Parent.ShadowSensor)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local ROOM_MODULES = {
 	require(script.Parent.Rooms.CargoHold),
@@ -30,10 +31,59 @@ local function getCharacterParts(player)
 	return character:FindFirstChild("HumanoidRootPart"), character:FindFirstChildOfClass("Humanoid")
 end
 
+local ROUND_ATTRIBUTES = { "Exposed", "ShadowPoint", "DownedUntil", "RoundId", "Room", "RoomCount", "RoomName", "Objective" }
+
 local function clearAttributes(player)
-	player:SetAttribute("Exposed", false)
-	player:SetAttribute("ShadowPoint", nil)
-	player:SetAttribute("DownedUntil", nil)
+	for _, name in ROUND_ATTRIBUTES do
+		player:SetAttribute(name, nil)
+	end
+end
+
+-- Dấu "KÉO LÊN" nổi trên đầu người bị tóm để đồng đội tìm thấy, nhìn xuyên tường.
+local function makeDownedMarker(root, displayName)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "DownedMarker"
+	gui.Size = UDim2.fromOffset(150, 46)
+	gui.StudsOffset = Vector3.new(0, 4, 0)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 150
+	gui.Adornee = root
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = Theme.Color.Ink
+	card.BackgroundTransparency = 0.15
+	card.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = Theme.Radius
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Theme.Color.Danger
+	stroke.Thickness = 1.5
+	stroke.Parent = card
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.55, 0)
+	title.BackgroundTransparency = 1
+	title.FontFace = Theme.Font.Display
+	title.TextColor3 = Theme.Color.Danger
+	title.TextSize = 18
+	title.Text = "KÉO LÊN"
+	title.Parent = card
+	local name = Instance.new("TextLabel")
+	name.Size = UDim2.new(1, -12, 0.45, 0)
+	name.Position = UDim2.new(0, 6, 0.5, 0)
+	name.BackgroundTransparency = 1
+	name.FontFace = Theme.Font.Body
+	name.TextColor3 = Theme.Color.Text
+	name.TextSize = 14
+	name.TextTruncate = Enum.TextTruncate.AtEnd
+	name.Text = displayName
+	name.Parent = card
+
+	gui.Parent = root
+	return gui
 end
 
 function Round.new(slot, difficulty, players, callbacks)
@@ -66,7 +116,8 @@ function Round.new(slot, difficulty, players, callbacks)
 			"Độ khó %s: %d quái mỗi phòng. Đi trong bóng tối, đừng để bóng rơi xuống nước.",
 			self.Settings.DisplayName,
 			self.Settings.Monsters
-		)
+		),
+		"warning"
 	)
 	return self
 end
@@ -82,6 +133,8 @@ function Round:buildRooms()
 		ctx.Index = index
 		ctx.Rng = self.Rng
 		ctx.Round = self
+		ctx.DisplayName = roomModule.DisplayName
+		ctx.Objective = roomModule.Objective
 		ctx.Exposures = {}
 		ctx.Swimmers = {}
 		ctx.Monsters = {}
@@ -106,6 +159,8 @@ function Round:addPlayer(player, index)
 	humanoid.WalkSpeed = Config.Player.WalkSpeed
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = Config.Player.JumpPower
+	player:SetAttribute("RoundId", self.Slot)
+	player:SetAttribute("RoomCount", #self.Rooms)
 
 	table.insert(
 		info.Connections,
@@ -136,10 +191,10 @@ function Round:isAlive(player)
 	return info ~= nil and info.State == "Alive"
 end
 
-function Round:notifyAll(text)
+function Round:notifyAll(text, kind)
 	for player, info in self.Players do
 		if info.State == "Alive" or info.State == "Downed" then
-			Net.notify(player, text)
+			Net.notify(player, text, kind)
 		end
 	end
 end
@@ -172,6 +227,9 @@ function Round:scan()
 			local root, humanoid = getCharacterParts(player)
 			local ctx = root and humanoid and self:roomAt(root.Position)
 			if ctx then
+				player:SetAttribute("Room", ctx.Index)
+				player:SetAttribute("RoomName", ctx.DisplayName)
+				player:SetAttribute("Objective", ctx.Objective)
 				local inWater = ShadowSensor.inWater(ctx.Water, root.Position)
 				humanoid.WalkSpeed = inWater and Config.Player.WaterSpeed or Config.Player.WalkSpeed
 				if inWater then
@@ -345,7 +403,7 @@ function Round:useFlash(player, tool)
 		end
 	end
 	if stunned > 0 then
-		Net.notify(player, string.format("Quái bị lóa mắt trong %d giây!", Config.Monster.StunTime))
+		Net.notify(player, string.format("Quái bị lóa mắt trong %d giây!", Config.Monster.StunTime), "success")
 	else
 		Net.notify(player, "Không có quái nào trong tầm chói.")
 	end
@@ -424,9 +482,10 @@ function Round:downPlayer(player, monster)
 		end
 	end)
 	info.Prompt = prompt
+	info.Marker = makeDownedMarker(root, player.DisplayName)
 
 	Net.jumpscare(player)
-	self:notifyAll(player.DisplayName .. " bị kéo xuống nước! Giữ E cạnh bạn ấy để kéo lên.")
+	self:notifyAll(player.DisplayName .. " bị kéo xuống nước! Giữ E cạnh bạn ấy để kéo lên.", "danger")
 end
 
 function Round:rescue(player, rescuer)
@@ -438,6 +497,10 @@ function Round:rescue(player, rescuer)
 	if info.Prompt then
 		info.Prompt:Destroy()
 		info.Prompt = nil
+	end
+	if info.Marker then
+		info.Marker:Destroy()
+		info.Marker = nil
 	end
 	player:SetAttribute("DownedUntil", nil)
 
@@ -456,7 +519,7 @@ function Round:rescue(player, rescuer)
 	if rescuerInfo then
 		rescuerInfo.Rescues += 1
 	end
-	self:notifyAll(rescuer.DisplayName .. " đã kéo " .. player.DisplayName .. " lên bến!")
+	self:notifyAll(rescuer.DisplayName .. " đã kéo " .. player.DisplayName .. " lên bến!", "success")
 end
 
 function Round:release(player, info)
@@ -467,6 +530,10 @@ function Round:release(player, info)
 	if info.Prompt then
 		info.Prompt:Destroy()
 		info.Prompt = nil
+	end
+	if info.Marker then
+		info.Marker:Destroy()
+		info.Marker = nil
 	end
 	clearAttributes(player)
 	self.Callbacks.OnPlayerReleased(player)
@@ -499,8 +566,8 @@ function Round:eliminate(player, reload)
 	info.State = "Eliminated"
 	self:release(player, info)
 	local coins = self:reward(player, false)
-	Net.notify(player, string.format("NÓ đã kéo bạn xuống đáy tàu. Nhận %d xu. Về sảnh chờ...", coins))
-	self:notifyAll(player.DisplayName .. " đã bị loại.")
+	Net.notify(player, string.format("NÓ đã kéo bạn xuống đáy tàu. Nhận %d xu. Về sảnh chờ...", coins), "danger")
+	self:notifyAll(player.DisplayName .. " đã bị loại.", "danger")
 	if reload then
 		task.spawn(function()
 			if player.Parent then
@@ -518,8 +585,8 @@ function Round:escape(player)
 	info.State = "Escaped"
 	self:release(player, info)
 	local coins = self:reward(player, true)
-	Net.notify(player, string.format("Bạn đã thoát lên boong! Nhận %d xu.", coins))
-	self:notifyAll(player.DisplayName .. " đã thoát lên boong!")
+	Net.notify(player, string.format("Bạn đã thoát lên boong! Nhận %d xu.", coins), "success")
+	self:notifyAll(player.DisplayName .. " đã thoát lên boong!", "success")
 	task.spawn(function()
 		if player.Parent then
 			player:LoadCharacter()

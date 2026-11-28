@@ -8,9 +8,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapBuilder = require(script.Parent.Parent.MapBuilder)
 local ShadowSensor = require(script.Parent.Parent.ShadowSensor)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local EngineRoom = {}
 EngineRoom.Name = "EngineRoom"
+EngineRoom.DisplayName = "Buồng máy"
+EngineRoom.Objective = "Tìm và mở van xả nước (0/2)."
 -- Cửa thoát nằm cao trên vách cuối, phía trên chiếu nghỉ của cầu thang.
 EngineRoom.Door = { X = 6, Bottom = 20, Width = 6, Height = 7 }
 
@@ -87,8 +90,7 @@ function EngineRoom.build(ctx)
 		ctx.Model,
 		CFrame.lookAt(exitSignPosition, exitSignPosition - Vector3.zAxis),
 		Vector3.new(8, 2.4, 0.2),
-		"LỐI THOÁT",
-		Color3.fromRGB(120, 255, 140)
+		{ Title = "LỐI THOÁT", Accent = Theme.Color.Success }
 	)
 	local exitDeck = MapBuilder.part(ctx.Model, {
 		Name = "ExitDeck",
@@ -127,7 +129,8 @@ function EngineRoom.build(ctx)
 		local water = ctx.Water
 		water.Size = Vector3.new(water.Size.X, water.Size.Y, L)
 		water.Position = ctx.at(0, water.Size.Y / 2, L / 2)
-		ctx.Round:notifyAll("Cửa thoát đã mở! Nước đang dâng, đèn báo động bật hết. Chạy lên cầu thang cuối phòng!")
+		ctx.Objective = "Nước đang dâng! Chạy lên cầu thang cuối phòng."
+		ctx.Round:notifyAll("Cửa thoát đã mở! Nước đang dâng, đèn báo động bật hết. Chạy lên cầu thang cuối phòng!", "warning")
 	end
 
 	for _, spot in valveSpots do
@@ -172,12 +175,13 @@ function EngineRoom.build(ctx)
 			if state.Opened >= 2 then
 				startFlood()
 			else
-				ctx.Round:notifyAll(string.format("%s mở van 1/2. Đèn báo động đang nháy!", player.DisplayName))
+				ctx.Objective = string.format("Tìm và mở van xả nước (%d/2).", state.Opened)
+				ctx.Round:notifyAll(string.format("%s mở van 1/2. Đèn báo động đang nháy!", player.DisplayName), "warning")
 			end
 		end)
 	end
 
-	MapBuilder.roomSign(ctx, "MỞ 2 VAN ĐỂ MỞ CỬA THOÁT.\nMỖI LẦN MỞ VAN, ĐÈN BÁO ĐỘNG SẼ BẬT.")
+	MapBuilder.roomSign(ctx, "MỞ 2 VAN ĐỂ THOÁT", "Mỗi lần mở van, đèn báo động sẽ nháy đỏ.")
 
 	local room = {}
 	function room.update(dt, now)

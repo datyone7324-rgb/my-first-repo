@@ -1,7 +1,7 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
 <Item class="Workspace" referent="RBX00000001"><Properties><string name="Name">Workspace</string></Properties></Item>
 <Item class="Lighting" referent="RBX00000002"><Properties><string name="Name">Lighting</string><token name="Technology">4</token></Properties></Item>
-<Item class="ReplicatedStorage" referent="RBX00000005"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000004"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Mọi con số cân bằng game nằm ở đây. Đổi số ở đây, không cần sửa code khác.
+<Item class="ReplicatedStorage" referent="RBX00000006"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000005"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Mọi con số cân bằng game nằm ở đây. Đổi số ở đây, không cần sửa code khác.
 
 local Config = {}
 
@@ -140,9 +140,56 @@ Config.SoundIds = {
 
 return Config
 ]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX00000004"><Properties><string name="Name">Theme</string><ProtectedString name="Source"><![CDATA[-- Bộ màu, font, khoảng cách dùng chung cho giao diện (HUD) và biển báo trong map.
+-- Hướng thiết kế: ánh đèn trong lòng tàu gỉ sét. Nền đen xanh, viền đồng thau,
+-- vàng đèn cho thông tin chính, đỏ CHỈ dùng cho nguy hiểm, xanh nước cho trạng thái an toàn.
+
+local Theme = {}
+
+Theme.Color = {
+	Ink = Color3.fromRGB(10, 13, 15), -- nền thẻ
+	InkRaised = Color3.fromRGB(20, 25, 27), -- nền phần tử bên trong thẻ
+	Brass = Color3.fromRGB(200, 162, 106), -- viền
+	Text = Color3.fromRGB(238, 230, 214),
+	TextMuted = Color3.fromRGB(156, 151, 140),
+	Lamp = Color3.fromRGB(255, 206, 128), -- thông tin chính, xu
+	Danger = Color3.fromRGB(255, 78, 60),
+	Safe = Color3.fromRGB(122, 190, 178),
+	Success = Color3.fromRGB(134, 214, 152),
+	Warning = Color3.fromRGB(255, 170, 72),
+}
+
+-- Font.new không báo lỗi nếu font chưa tải được, Roblox tự dùng font dự phòng.
+Theme.Font = {
+	Display = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
+	Label = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Medium),
+	Body = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Medium),
+	BodyBold = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold),
+}
+
+Theme.TextSize = {
+	Caption = 14,
+	Body = 17,
+	Title = 22,
+	Display = 30,
+}
+
+Theme.Radius = UDim.new(0, 10)
+Theme.StrokeTransparency = 0.55
+
+-- Màu vạch bên trái của thông báo theo loại.
+Theme.ToastAccent = {
+	info = Theme.Color.Brass,
+	success = Theme.Color.Success,
+	warning = Theme.Color.Warning,
+	danger = Theme.Color.Danger,
+}
+
+return Theme
+]]></ProtectedString></Properties></Item>
 </Item>
 </Item>
-<Item class="ServerScriptService" referent="RBX00000015"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX00000014"><Properties><string name="Name">Server</string></Properties><Item class="ModuleScript" referent="RBX00000006"><Properties><string name="Name">Items</string><ProtectedString name="Source"><![CDATA[-- Tạo Tool cho dụng cụ. Tool lưu số lần dùng còn lại trong attribute "Count" (-1 = không giới hạn).
+<Item class="ServerScriptService" referent="RBX00000016"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX00000015"><Properties><string name="Name">Server</string></Properties><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">Items</string><ProtectedString name="Source"><![CDATA[-- Tạo Tool cho dụng cụ. Tool lưu số lần dùng còn lại trong attribute "Count" (-1 = không giới hạn).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -253,12 +300,13 @@ end
 
 return Items
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">Lobby</string><ProtectedString name="Source"><![CDATA[-- Sảnh chờ: 3 bục độ khó để lập nhóm (tối đa 4 người), quầy mua dụng cụ, biển hướng dẫn.
+<Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Lobby</string><ProtectedString name="Source"><![CDATA[-- Sảnh chờ: 3 bục độ khó để lập nhóm (tối đa 4 người), quầy mua dụng cụ, biển hướng dẫn.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 local MapBuilder = require(script.Parent.MapBuilder)
 local Net = require(script.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
@@ -274,23 +322,55 @@ local function at(x, y, z)
 	return Config.Lobby.Origin + Vector3.new(x, y, z)
 end
 
-local function billboard(adornee, text, offsetY)
+-- Thẻ nổi trong không gian 3D. Kích thước tính bằng stud nên đứng xa thì nhỏ lại,
+-- đứng gần không bị phình to che màn hình (lỗi của bản trước).
+local function worldCard(adornee, size, offsetY, accent)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(260, 110)
-	gui.StudsOffset = Vector3.new(0, offsetY, 0)
-	gui.AlwaysOnTop = false
+	gui.Name = "Card"
+	gui.Size = UDim2.fromScale(size.X, size.Y)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
 	gui.LightInfluence = 0
-	gui.MaxDistance = 80
+	gui.MaxDistance = 90
+	gui.Adornee = adornee
 	gui.Parent = adornee
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = Theme.Color.Ink
+	card.BackgroundTransparency = 0.12
+	card.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.08, 0)
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = accent or Theme.Color.Brass
+	stroke.Thickness = 2
+	stroke.Transparency = 0.35
+	stroke.Parent = card
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.06, 0)
+	padding.PaddingRight = UDim.new(0.06, 0)
+	padding.PaddingTop = UDim.new(0.08, 0)
+	padding.PaddingBottom = UDim.new(0.08, 0)
+	padding.Parent = card
+	return card
+end
+
+-- Một dòng chữ trong thẻ: chiếm dải [top, top + height] theo chiều cao thẻ, chữ tự co vừa.
+local function cardText(card, top, height, font, color, maxSize, text)
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
+	label.Position = UDim2.fromScale(0, top)
+	label.Size = UDim2.fromScale(1, height)
 	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.fromRGB(240, 230, 210)
-	label.TextStrokeTransparency = 0.4
+	label.FontFace = font
+	label.TextColor3 = color
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.Text = text
-	label.Parent = gui
+	label.TextWrapped = true
+	label.Text = text or ""
+	label.Parent = card
+	local constraint = Instance.new("UITextSizeConstraint")
+	constraint.MaxTextSize = maxSize
+	constraint.Parent = label
 	return label
 end
 
@@ -326,7 +406,12 @@ local function shopStand(parent, position, itemKey, description, onBuy)
 		Material = Enum.Material.WoodPlanks,
 		Color = Color3.fromRGB(96, 70, 46),
 	})
-	billboard(counter, string.format("%s — %d xu\n%s", item.DisplayName, item.Price, description), 4.5)
+
+	local card = worldCard(counter, Vector2.new(7, 3.6), 3.8)
+	cardText(card, 0, 0.32, Theme.Font.Display, Theme.Color.Text, 40, item.DisplayName)
+	cardText(card, 0.36, 0.22, Theme.Font.BodyBold, Theme.Color.Lamp, 30, string.format("%d xu", item.Price))
+	cardText(card, 0.64, 0.36, Theme.Font.Body, Theme.Color.TextMuted, 24, description)
+
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = string.format("Mua (%d xu)", item.Price)
 	prompt.ObjectText = item.DisplayName
@@ -339,11 +424,60 @@ local function shopStand(parent, position, itemKey, description, onBuy)
 		end
 		if PlayerData.spend(player, item.Price) then
 			onBuy(player)
-			Net.notify(player, "Đã mua " .. item.DisplayName .. ". Dụng cụ sẽ có trong túi khi vào lượt chơi.")
+			Net.notify(player, "Đã mua " .. item.DisplayName .. ". Dụng cụ sẽ có trong túi khi vào lượt chơi.", "success")
 		else
-			Net.notify(player, "Không đủ xu. Thoát khỏi tàu để kiếm thêm.")
+			local missing = item.Price - PlayerData.get(player).Coins
+			Net.notify(player, string.format("Còn thiếu %d xu. Thoát khỏi tàu để kiếm thêm.", missing), "warning")
 		end
 	end)
+end
+
+local function padCard(pad, anchor)
+	local settings = pad.Settings
+	local card = worldCard(anchor, Vector2.new(11, 5.6), 5.5, settings.Color)
+	cardText(card, 0, 0.3, Theme.Font.Display, settings.Color, 64, settings.DisplayName)
+	cardText(
+		card,
+		0.32,
+		0.16,
+		Theme.Font.Body,
+		Theme.Color.TextMuted,
+		26,
+		string.format("%d quái mỗi phòng · Thưởng %d xu", settings.Monsters, settings.Reward)
+	)
+
+	-- 4 chấm = 4 chỗ trong nhóm.
+	local row = Instance.new("Frame")
+	row.Position = UDim2.fromScale(0, 0.53)
+	row.Size = UDim2.fromScale(1, 0.13)
+	row.BackgroundTransparency = 1
+	row.Parent = card
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Padding = UDim.new(0.03, 0)
+	layout.Parent = row
+	pad.Dots = {}
+	for i = 1, Config.Party.MaxSize do
+		local dot = Instance.new("Frame")
+		dot.LayoutOrder = i
+		dot.Size = UDim2.fromScale(1, 1)
+		dot.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		dot.BackgroundColor3 = Theme.Color.InkRaised
+		dot.Parent = row
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = dot
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = settings.Color
+		stroke.Thickness = 1.5
+		stroke.Transparency = 0.3
+		stroke.Parent = dot
+		pad.Dots[i] = dot
+	end
+
+	pad.Status = cardText(card, 0.72, 0.28, Theme.Font.Label, Theme.Color.Text, 40)
 end
 
 local function build()
@@ -394,25 +528,19 @@ local function build()
 	end
 
 	local titlePosition = at(0, 12, -54)
-	MapBuilder.sign(
-		folder,
-		CFrame.lookAt(titlePosition, titlePosition + Vector3.zAxis),
-		Vector3.new(50, 12, 0.4),
-		Config.GameName .. "\n" .. Config.GameNameVi,
-		Color3.fromRGB(255, 214, 150)
-	)
+	MapBuilder.sign(folder, CFrame.lookAt(titlePosition, titlePosition + Vector3.zAxis), Vector3.new(44, 11, 0.4), {
+		Title = Config.GameName,
+		Body = Config.GameNameVi,
+	})
 	local rulesPosition = at(-54, 8, 0)
-	MapBuilder.sign(
-		folder,
-		CFrame.lookAt(rulesPosition, rulesPosition + Vector3.xAxis),
-		Vector3.new(40, 12, 0.4),
-		"CÁCH CHƠI\n"
-			.. "1. Dưới nước có một sinh vật chỉ nhìn lên trên.\n"
+	MapBuilder.sign(folder, CFrame.lookAt(rulesPosition, rulesPosition + Vector3.xAxis), Vector3.new(36, 14, 0.4), {
+		Title = "CÁCH CHƠI",
+		Body = "1. Dưới nước có một sinh vật chỉ nhìn lên trên.\n"
 			.. "2. Đứng dưới đèn mà bóng rơi xuống nước là nó thấy bạn.\n"
-			.. "3. Đứng trên thùng thì bóng rơi lên thùng: an toàn.\n"
+			.. "3. Đứng trên thùng thì bóng rơi lên thùng, an toàn.\n"
 			.. "4. Bị tóm thì đồng đội giữ E để kéo bạn lên.\n"
-			.. "5. Mở 2 van ở buồng máy rồi chạy lên boong."
-	)
+			.. "5. Mở 2 van ở buồng máy rồi chạy lên boong.",
+	})
 
 	-- Bục chọn độ khó.
 	local order = {}
@@ -423,31 +551,32 @@ local function build()
 		return a.Settings.Order < b.Settings.Order
 	end)
 	for i, entry in order do
-		local pad = MapBuilder.part(folder, {
+		local padPart = MapBuilder.part(folder, {
 			Name = "Pad_" .. entry.Name,
 			Size = Vector3.new(16, 0.6, 16),
 			Position = at(-30 + (i - 1) * 30, 0.3, 25),
 			Material = Enum.Material.Neon,
 			Color = entry.Settings.Color,
-			Transparency = 0.45,
+			Transparency = 0.55,
 		})
 		local anchor = MapBuilder.part(folder, {
 			Name = "PadLabel",
 			Size = Vector3.new(1, 1, 1),
-			Position = pad.Position + Vector3.new(0, 1, 0),
+			Position = padPart.Position + Vector3.new(0, 1, 0),
 			Transparency = 1,
 			CanCollide = false,
 			CanQuery = false,
 		})
-		table.insert(pads, {
+		local pad = {
 			Difficulty = entry.Name,
 			Settings = entry.Settings,
-			Part = pad,
-			Label = billboard(anchor, "", 6),
+			Part = padPart,
 			Members = {},
 			Warned = {},
 			Countdown = nil,
-		})
+		}
+		padCard(pad, anchor)
+		table.insert(pads, pad)
 	end
 
 	shopStand(folder, at(-14, 0, -30), "Flash", "2 lần dùng. Làm quái lóa mắt 5 giây.", function(player)
@@ -470,28 +599,21 @@ local function isOnPad(pad, player)
 	return math.abs(rel.X) <= half.X and math.abs(rel.Z) <= half.Z and rel.Y > 0 and rel.Y < 8
 end
 
-local function refreshLabel(pad)
+local function refreshCard(pad)
 	local settings = pad.Settings
-	local status
+	for i, dot in pad.Dots do
+		dot.BackgroundColor3 = i <= #pad.Members and settings.Color or Theme.Color.InkRaised
+	end
 	if pad.Countdown then
-		status = string.format("Bắt đầu sau %d giây", math.ceil(pad.Countdown))
+		pad.Status.Text = string.format("Vào tàu sau %d", math.ceil(pad.Countdown))
+		pad.Status.TextColor3 = Theme.Color.Lamp
+	elseif settings.RequiredNormalWins > 0 then
+		pad.Status.Text = string.format("Mở khi thắng Thường %d lần", settings.RequiredNormalWins)
+		pad.Status.TextColor3 = Theme.Color.TextMuted
 	else
-		status = "Đứng vào để lập nhóm"
+		pad.Status.Text = "Đứng lên bục để lập nhóm"
+		pad.Status.TextColor3 = Theme.Color.Text
 	end
-	local lock = ""
-	if settings.RequiredNormalWins > 0 then
-		lock = string.format("\n(Cần thắng Thường %d lần)", settings.RequiredNormalWins)
-	end
-	pad.Label.Text = string.format(
-		"%s · %d quái/phòng · %d xu%s\n%d/%d người\n%s",
-		settings.DisplayName,
-		settings.Monsters,
-		settings.Reward,
-		lock,
-		#pad.Members,
-		Config.Party.MaxSize,
-		status
-	)
 end
 
 local function update()
@@ -507,11 +629,12 @@ local function update()
 					Net.notify(
 						player,
 						string.format(
-							"Độ khó %s mở khi bạn thắng Thường %d lần (hiện tại %d).",
+							"Độ khó %s mở khi bạn thắng Thường %d lần (bạn đã thắng %d).",
 							pad.Settings.DisplayName,
 							pad.Settings.RequiredNormalWins,
 							wins
-						)
+						),
+						"warning"
 					)
 				end
 			else
@@ -541,7 +664,7 @@ local function update()
 		else
 			pad.Countdown = nil
 		end
-		refreshLabel(pad)
+		refreshCard(pad)
 	end
 end
 
@@ -562,7 +685,7 @@ end
 
 return Lobby
 ]]></ProtectedString></Properties></Item>
-<Item class="Script" referent="RBX00000008"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Điểm khởi động phía server: ánh sáng, dữ liệu người chơi, sảnh chờ, vòng lặp các lượt chơi.
+<Item class="Script" referent="RBX00000009"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Điểm khởi động phía server: ánh sáng, dữ liệu người chơi, sảnh chờ, vòng lặp các lượt chơi.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -643,13 +766,14 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">MapBuilder</string><ProtectedString name="Source"><![CDATA[-- Hàm dựng map bằng code: vỏ phòng, nước, đèn, thùng hàng, biển báo.
+<Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">MapBuilder</string><ProtectedString name="Source"><![CDATA[-- Hàm dựng map bằng code: vỏ phòng, nước, đèn, thùng hàng, biển báo.
 -- Toạ độ trong một phòng: X từ -Width/2 tới Width/2, Z từ 0 (bến đầu) tới Length (bến cuối).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local MapBuilder = {}
 
@@ -687,7 +811,27 @@ end
 
 local part = MapBuilder.part
 
-function MapBuilder.sign(parent, cframe, size, text, textColor)
+local function label(parent, props)
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.TextScaled = true
+	text.TextWrapped = true
+	for key, value in props do
+		text[key] = value
+	end
+	text.Parent = parent
+	return text
+end
+
+local function maxTextSize(parent, size)
+	local constraint = Instance.new("UITextSizeConstraint")
+	constraint.MaxTextSize = size
+	constraint.Parent = parent
+end
+
+-- Biển báo gắn tường. options: { Title = "...", Body = "...", Accent = Color3 }
+-- Có Title và Body: tiêu đề màu đèn ở trên, nội dung ở dưới. Chỉ một trong hai: chiếm cả biển.
+function MapBuilder.sign(parent, cframe, size, options)
 	local board = part(parent, {
 		Name = "Sign",
 		Size = size,
@@ -703,28 +847,57 @@ function MapBuilder.sign(parent, cframe, size, text, textColor)
 	gui.LightInfluence = 0 -- đọc được cả trong bóng tối
 	gui.Parent = board
 
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextColor3 = textColor or COLORS.SignText
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.Text = text
-	label.Parent = gui
-
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = Theme.Color.Ink
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = options.Accent or Theme.Color.Brass
+	stroke.Thickness = 6
+	stroke.Transparency = 0.35
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = frame
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 16)
-	padding.PaddingRight = UDim.new(0, 16)
-	padding.PaddingTop = UDim.new(0, 8)
-	padding.PaddingBottom = UDim.new(0, 8)
-	padding.Parent = label
+	padding.PaddingLeft = UDim.new(0.04, 0)
+	padding.PaddingRight = UDim.new(0.04, 0)
+	padding.PaddingTop = UDim.new(0.1, 0)
+	padding.PaddingBottom = UDim.new(0.1, 0)
+	padding.Parent = frame
+
+	local hasBoth = options.Title ~= nil and options.Body ~= nil
+	if options.Title then
+		local title = label(frame, {
+			Name = "Title",
+			Size = UDim2.fromScale(1, hasBoth and 0.4 or 1),
+			FontFace = Theme.Font.Display,
+			TextColor3 = options.Accent or Theme.Color.Lamp,
+			Text = options.Title,
+		})
+		maxTextSize(title, 120)
+	end
+	if options.Body then
+		local body = label(frame, {
+			Name = "Body",
+			Position = UDim2.fromScale(0, hasBoth and 0.46 or 0),
+			Size = UDim2.fromScale(1, hasBoth and 0.54 or 1),
+			FontFace = Theme.Font.Body,
+			TextColor3 = Theme.Color.Text,
+			LineHeight = 1.1,
+			Text = options.Body,
+		})
+		maxTextSize(body, 60)
+	end
 	return board
 end
 
 -- Biển báo phía trên cửa vào của phòng, quay vào trong phòng.
-function MapBuilder.roomSign(ctx, text)
+function MapBuilder.roomSign(ctx, title, body)
 	local position = ctx.at(0, 24.5, 1.15)
-	return MapBuilder.sign(ctx.Model, CFrame.lookAt(position, position + Vector3.zAxis), Vector3.new(26, 5, 0.2), text)
+	return MapBuilder.sign(ctx.Model, CFrame.lookAt(position, position + Vector3.zAxis), Vector3.new(26, 5.5, 0.2), {
+		Title = title,
+		Body = body,
+	})
 end
 
 -- Vách ngăn cuối phòng, có một ô cửa.
@@ -1048,7 +1221,7 @@ end
 
 return MapBuilder
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">Monster</string><ProtectedString name="Source"><![CDATA[-- "Kẻ Nhìn Lên": bơi sát dưới mặt nước, lao tới bóng người chơi.
+<Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">Monster</string><ProtectedString name="Source"><![CDATA[-- "Kẻ Nhìn Lên": bơi sát dưới mặt nước, lao tới bóng người chơi.
 -- Trạng thái: Lurk (lảng vảng) -> Hunt (săn) -> Search (tìm kiếm) -> Lurk. Bóng đèn magie làm choáng.
 
 local CollectionService = game:GetService("CollectionService")
@@ -1323,7 +1496,7 @@ end
 
 return Monster
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">Net</string><ProtectedString name="Source"><![CDATA[-- Tạo RemoteEvent dùng chung và gửi thông báo tới client.
+<Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">Net</string><ProtectedString name="Source"><![CDATA[-- Tạo RemoteEvent dùng chung và gửi thông báo tới client.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -1342,9 +1515,10 @@ folder.Parent = ReplicatedStorage
 
 local Net = {}
 
-function Net.notify(player, text)
+-- kind: "info" (mặc định), "success", "warning", "danger". Quyết định màu vạch của thông báo.
+function Net.notify(player, text, kind)
 	if player.Parent then
-		notifyEvent:FireClient(player, text)
+		notifyEvent:FireClient(player, text, kind or "info")
 	end
 end
 
@@ -1356,7 +1530,7 @@ end
 
 return Net
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">PlayerData</string><ProtectedString name="Source"><![CDATA[-- Lưu xu, số lần thắng và dụng cụ đã mua bằng DataStore.
+<Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">PlayerData</string><ProtectedString name="Source"><![CDATA[-- Lưu xu, số lần thắng và dụng cụ đã mua bằng DataStore.
 -- Trong Studio cần bật Game Settings > Security > Enable Studio Access to API Services,
 -- nếu không dữ liệu chỉ lưu tạm trong phiên chơi.
 
@@ -1514,7 +1688,7 @@ end)
 
 return PlayerData
 ]]></ProtectedString></Properties></Item>
-<Item class="Folder" referent="RBX00000011"><Properties><string name="Name">Rooms</string></Properties><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">BreakerRoom</string><ProtectedString name="Source"><![CDATA[-- Phòng 3: Phòng cầu dao. Cả phòng sáng. Đèn chia 2 nhóm (đỏ, xanh), mỗi nhóm có cầu dao tắt 8 giây.
+<Item class="Folder" referent="RBX00000012"><Properties><string name="Name">Rooms</string></Properties><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">BreakerRoom</string><ProtectedString name="Source"><![CDATA[-- Phòng 3: Phòng cầu dao. Cả phòng sáng. Đèn chia 2 nhóm (đỏ, xanh), mỗi nhóm có cầu dao tắt 8 giây.
 -- Có cầu dao ở bến đầu và ở đảo giữa phòng. Chơi nhóm: một người giữ cầu dao, người khác chạy.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1524,6 +1698,8 @@ local MapBuilder = require(script.Parent.Parent.MapBuilder)
 
 local BreakerRoom = {}
 BreakerRoom.Name = "BreakerRoom"
+BreakerRoom.DisplayName = "Phòng cầu dao"
+BreakerRoom.Objective = "Giữ E ở cầu dao để tắt một nhóm đèn trong 8 giây."
 
 local FLICKER_TIME = 1.5
 
@@ -1555,7 +1731,10 @@ local function makeLever(ctx, position, group)
 			return
 		end
 		group.OffUntil = os.clock() + Config.Breaker.OffTime
-		ctx.Round:notifyAll(string.format("%s ngắt %s trong %d giây!", player.DisplayName, group.Label, Config.Breaker.OffTime))
+		ctx.Round:notifyAll(
+			string.format("%s ngắt %s trong %d giây!", player.DisplayName, group.Label, Config.Breaker.OffTime),
+			"info"
+		)
 	end)
 	table.insert(group.Handles, { Part = handle, Pivot = pivot })
 end
@@ -1625,7 +1804,11 @@ function BreakerRoom.build(ctx)
 	makeLever(ctx, ctx.at(-6, R.DeckTop, islandZ), groups.Red)
 	makeLever(ctx, ctx.at(6, R.DeckTop, islandZ), groups.Blue)
 
-	MapBuilder.roomSign(ctx, "CẦU DAO: GIỮ E ĐỂ NGẮT MỘT NHÓM ĐÈN TRONG 8 GIÂY.\nĐÈN ĐỎ VÀ ĐÈN XANH CÓ CẦU DAO RIÊNG.")
+	MapBuilder.roomSign(
+		ctx,
+		"CẢ PHÒNG ĐỀU SÁNG",
+		"Giữ E ở cầu dao để tắt một nhóm đèn trong 8 giây. Đèn đỏ và đèn xanh có cầu dao riêng."
+	)
 
 	local room = {}
 	function room.update(_dt, now)
@@ -1658,7 +1841,7 @@ end
 
 return BreakerRoom
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">CargoHold</string><ProtectedString name="Source"><![CDATA[-- Phòng 1: Khoang hàng. Thùng hàng giữa nước, đèn cố định, chồng thùng cao che sáng.
+<Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">CargoHold</string><ProtectedString name="Source"><![CDATA[-- Phòng 1: Khoang hàng. Thùng hàng giữa nước, đèn cố định, chồng thùng cao che sáng.
 -- Dạy luật cơ bản: đứng trên thùng thì an toàn, nhảy qua khe nước dưới đèn thì lộ.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1668,6 +1851,8 @@ local MapBuilder = require(script.Parent.Parent.MapBuilder)
 
 local CargoHold = {}
 CargoHold.Name = "CargoHold"
+CargoHold.DisplayName = "Khoang hàng"
+CargoHold.Objective = "Nhảy qua các thùng hàng. Tránh khe nước dưới đèn."
 
 local CRATE_COLORS = {
 	Color3.fromRGB(104, 76, 48),
@@ -1714,14 +1899,18 @@ function CargoHold.build(ctx)
 	end
 
 	MapBuilder.driftwoodPile(ctx, ctx.at(-15, R.DeckTop, 5))
-	MapBuilder.roomSign(ctx, "NÓ SỐNG DƯỚI NƯỚC VÀ CHỈ NHÌN LÊN.\nĐỨNG DƯỚI ĐÈN MÀ BÓNG RƠI XUỐNG NƯỚC LÀ NÓ THẤY BẠN.")
+	MapBuilder.roomSign(
+		ctx,
+		"NÓ CHỈ NHÌN LÊN",
+		"Đứng dưới đèn mà bóng rơi xuống nước là nó thấy bạn. Đứng trên thùng thì an toàn."
+	)
 
 	return {}
 end
 
 return CargoHold
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">EngineRoom</string><ProtectedString name="Source"><![CDATA[-- Phòng 4: Buồng máy (màn kết của bản đầu).
+<Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">EngineRoom</string><ProtectedString name="Source"><![CDATA[-- Phòng 4: Buồng máy (màn kết của bản đầu).
 -- Tìm và mở 2 van. Mỗi lần mở van, đèn báo động nháy đỏ 3 giây.
 -- Mở đủ 2 van: cửa thoát mở, nước dâng, đèn báo động sáng liên tục. Chạy lên cầu thang để thoát.
 
@@ -1731,9 +1920,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapBuilder = require(script.Parent.Parent.MapBuilder)
 local ShadowSensor = require(script.Parent.Parent.ShadowSensor)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local EngineRoom = {}
 EngineRoom.Name = "EngineRoom"
+EngineRoom.DisplayName = "Buồng máy"
+EngineRoom.Objective = "Tìm và mở van xả nước (0/2)."
 -- Cửa thoát nằm cao trên vách cuối, phía trên chiếu nghỉ của cầu thang.
 EngineRoom.Door = { X = 6, Bottom = 20, Width = 6, Height = 7 }
 
@@ -1810,8 +2002,7 @@ function EngineRoom.build(ctx)
 		ctx.Model,
 		CFrame.lookAt(exitSignPosition, exitSignPosition - Vector3.zAxis),
 		Vector3.new(8, 2.4, 0.2),
-		"LỐI THOÁT",
-		Color3.fromRGB(120, 255, 140)
+		{ Title = "LỐI THOÁT", Accent = Theme.Color.Success }
 	)
 	local exitDeck = MapBuilder.part(ctx.Model, {
 		Name = "ExitDeck",
@@ -1850,7 +2041,8 @@ function EngineRoom.build(ctx)
 		local water = ctx.Water
 		water.Size = Vector3.new(water.Size.X, water.Size.Y, L)
 		water.Position = ctx.at(0, water.Size.Y / 2, L / 2)
-		ctx.Round:notifyAll("Cửa thoát đã mở! Nước đang dâng, đèn báo động bật hết. Chạy lên cầu thang cuối phòng!")
+		ctx.Objective = "Nước đang dâng! Chạy lên cầu thang cuối phòng."
+		ctx.Round:notifyAll("Cửa thoát đã mở! Nước đang dâng, đèn báo động bật hết. Chạy lên cầu thang cuối phòng!", "warning")
 	end
 
 	for _, spot in valveSpots do
@@ -1895,12 +2087,13 @@ function EngineRoom.build(ctx)
 			if state.Opened >= 2 then
 				startFlood()
 			else
-				ctx.Round:notifyAll(string.format("%s mở van 1/2. Đèn báo động đang nháy!", player.DisplayName))
+				ctx.Objective = string.format("Tìm và mở van xả nước (%d/2).", state.Opened)
+				ctx.Round:notifyAll(string.format("%s mở van 1/2. Đèn báo động đang nháy!", player.DisplayName), "warning")
 			end
 		end)
 	end
 
-	MapBuilder.roomSign(ctx, "MỞ 2 VAN ĐỂ MỞ CỬA THOÁT.\nMỖI LẦN MỞ VAN, ĐÈN BÁO ĐỘNG SẼ BẬT.")
+	MapBuilder.roomSign(ctx, "MỞ 2 VAN ĐỂ THOÁT", "Mỗi lần mở van, đèn báo động sẽ nháy đỏ.")
 
 	local room = {}
 	function room.update(dt, now)
@@ -1933,7 +2126,7 @@ end
 
 return EngineRoom
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">SwingingLamps</string><ProtectedString name="Source"><![CDATA[-- Phòng 2: Hành lang đèn lắc. Đèn treo đung đưa sang hai bên, vùng sáng di chuyển liên tục.
+<Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">SwingingLamps</string><ProtectedString name="Source"><![CDATA[-- Phòng 2: Hành lang đèn lắc. Đèn treo đung đưa sang hai bên, vùng sáng di chuyển liên tục.
 -- Người chơi phải canh lúc luồng sáng đi qua rồi mới nhảy.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1943,6 +2136,8 @@ local MapBuilder = require(script.Parent.Parent.MapBuilder)
 
 local SwingingLamps = {}
 SwingingLamps.Name = "SwingingLamps"
+SwingingLamps.DisplayName = "Hành lang đèn lắc"
+SwingingLamps.Objective = "Chờ luồng sáng lắc qua rồi mới nhảy."
 
 function SwingingLamps.build(ctx)
 	local R = Config.Room
@@ -1972,7 +2167,7 @@ function SwingingLamps.build(ctx)
 	end
 
 	MapBuilder.driftwoodPile(ctx, ctx.at(-15, R.DeckTop, 5))
-	MapBuilder.roomSign(ctx, "ĐÈN ĐANG ĐUNG ĐƯA.\nCHỜ LUỒNG SÁNG ĐI QUA RỒI HÃY NHẢY.")
+	MapBuilder.roomSign(ctx, "ĐÈN ĐANG ĐUNG ĐƯA", "Chờ luồng sáng đi qua rồi hãy nhảy.")
 
 	local room = {}
 	function room.update(_dt, now)
@@ -1990,7 +2185,7 @@ end
 return SwingingLamps
 ]]></ProtectedString></Properties></Item>
 </Item>
-<Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Round</string><ProtectedString name="Source"><![CDATA[-- Một lượt chơi của một nhóm: dựng map riêng, quét bóng, điều khiển quái, cứu người, thoát, trả thưởng.
+<Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Round</string><ProtectedString name="Source"><![CDATA[-- Một lượt chơi của một nhóm: dựng map riêng, quét bóng, điều khiển quái, cứu người, thoát, trả thưởng.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -2001,6 +2196,7 @@ local Monster = require(script.Parent.Monster)
 local Net = require(script.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 local ShadowSensor = require(script.Parent.ShadowSensor)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local ROOM_MODULES = {
 	require(script.Parent.Rooms.CargoHold),
@@ -2022,10 +2218,59 @@ local function getCharacterParts(player)
 	return character:FindFirstChild("HumanoidRootPart"), character:FindFirstChildOfClass("Humanoid")
 end
 
+local ROUND_ATTRIBUTES = { "Exposed", "ShadowPoint", "DownedUntil", "RoundId", "Room", "RoomCount", "RoomName", "Objective" }
+
 local function clearAttributes(player)
-	player:SetAttribute("Exposed", false)
-	player:SetAttribute("ShadowPoint", nil)
-	player:SetAttribute("DownedUntil", nil)
+	for _, name in ROUND_ATTRIBUTES do
+		player:SetAttribute(name, nil)
+	end
+end
+
+-- Dấu "KÉO LÊN" nổi trên đầu người bị tóm để đồng đội tìm thấy, nhìn xuyên tường.
+local function makeDownedMarker(root, displayName)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "DownedMarker"
+	gui.Size = UDim2.fromOffset(150, 46)
+	gui.StudsOffset = Vector3.new(0, 4, 0)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 150
+	gui.Adornee = root
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = Theme.Color.Ink
+	card.BackgroundTransparency = 0.15
+	card.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = Theme.Radius
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Theme.Color.Danger
+	stroke.Thickness = 1.5
+	stroke.Parent = card
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.55, 0)
+	title.BackgroundTransparency = 1
+	title.FontFace = Theme.Font.Display
+	title.TextColor3 = Theme.Color.Danger
+	title.TextSize = 18
+	title.Text = "KÉO LÊN"
+	title.Parent = card
+	local name = Instance.new("TextLabel")
+	name.Size = UDim2.new(1, -12, 0.45, 0)
+	name.Position = UDim2.new(0, 6, 0.5, 0)
+	name.BackgroundTransparency = 1
+	name.FontFace = Theme.Font.Body
+	name.TextColor3 = Theme.Color.Text
+	name.TextSize = 14
+	name.TextTruncate = Enum.TextTruncate.AtEnd
+	name.Text = displayName
+	name.Parent = card
+
+	gui.Parent = root
+	return gui
 end
 
 function Round.new(slot, difficulty, players, callbacks)
@@ -2058,7 +2303,8 @@ function Round.new(slot, difficulty, players, callbacks)
 			"Độ khó %s: %d quái mỗi phòng. Đi trong bóng tối, đừng để bóng rơi xuống nước.",
 			self.Settings.DisplayName,
 			self.Settings.Monsters
-		)
+		),
+		"warning"
 	)
 	return self
 end
@@ -2074,6 +2320,8 @@ function Round:buildRooms()
 		ctx.Index = index
 		ctx.Rng = self.Rng
 		ctx.Round = self
+		ctx.DisplayName = roomModule.DisplayName
+		ctx.Objective = roomModule.Objective
 		ctx.Exposures = {}
 		ctx.Swimmers = {}
 		ctx.Monsters = {}
@@ -2098,6 +2346,8 @@ function Round:addPlayer(player, index)
 	humanoid.WalkSpeed = Config.Player.WalkSpeed
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = Config.Player.JumpPower
+	player:SetAttribute("RoundId", self.Slot)
+	player:SetAttribute("RoomCount", #self.Rooms)
 
 	table.insert(
 		info.Connections,
@@ -2128,10 +2378,10 @@ function Round:isAlive(player)
 	return info ~= nil and info.State == "Alive"
 end
 
-function Round:notifyAll(text)
+function Round:notifyAll(text, kind)
 	for player, info in self.Players do
 		if info.State == "Alive" or info.State == "Downed" then
-			Net.notify(player, text)
+			Net.notify(player, text, kind)
 		end
 	end
 end
@@ -2164,6 +2414,9 @@ function Round:scan()
 			local root, humanoid = getCharacterParts(player)
 			local ctx = root and humanoid and self:roomAt(root.Position)
 			if ctx then
+				player:SetAttribute("Room", ctx.Index)
+				player:SetAttribute("RoomName", ctx.DisplayName)
+				player:SetAttribute("Objective", ctx.Objective)
 				local inWater = ShadowSensor.inWater(ctx.Water, root.Position)
 				humanoid.WalkSpeed = inWater and Config.Player.WaterSpeed or Config.Player.WalkSpeed
 				if inWater then
@@ -2337,7 +2590,7 @@ function Round:useFlash(player, tool)
 		end
 	end
 	if stunned > 0 then
-		Net.notify(player, string.format("Quái bị lóa mắt trong %d giây!", Config.Monster.StunTime))
+		Net.notify(player, string.format("Quái bị lóa mắt trong %d giây!", Config.Monster.StunTime), "success")
 	else
 		Net.notify(player, "Không có quái nào trong tầm chói.")
 	end
@@ -2416,9 +2669,10 @@ function Round:downPlayer(player, monster)
 		end
 	end)
 	info.Prompt = prompt
+	info.Marker = makeDownedMarker(root, player.DisplayName)
 
 	Net.jumpscare(player)
-	self:notifyAll(player.DisplayName .. " bị kéo xuống nước! Giữ E cạnh bạn ấy để kéo lên.")
+	self:notifyAll(player.DisplayName .. " bị kéo xuống nước! Giữ E cạnh bạn ấy để kéo lên.", "danger")
 end
 
 function Round:rescue(player, rescuer)
@@ -2430,6 +2684,10 @@ function Round:rescue(player, rescuer)
 	if info.Prompt then
 		info.Prompt:Destroy()
 		info.Prompt = nil
+	end
+	if info.Marker then
+		info.Marker:Destroy()
+		info.Marker = nil
 	end
 	player:SetAttribute("DownedUntil", nil)
 
@@ -2448,7 +2706,7 @@ function Round:rescue(player, rescuer)
 	if rescuerInfo then
 		rescuerInfo.Rescues += 1
 	end
-	self:notifyAll(rescuer.DisplayName .. " đã kéo " .. player.DisplayName .. " lên bến!")
+	self:notifyAll(rescuer.DisplayName .. " đã kéo " .. player.DisplayName .. " lên bến!", "success")
 end
 
 function Round:release(player, info)
@@ -2459,6 +2717,10 @@ function Round:release(player, info)
 	if info.Prompt then
 		info.Prompt:Destroy()
 		info.Prompt = nil
+	end
+	if info.Marker then
+		info.Marker:Destroy()
+		info.Marker = nil
 	end
 	clearAttributes(player)
 	self.Callbacks.OnPlayerReleased(player)
@@ -2491,8 +2753,8 @@ function Round:eliminate(player, reload)
 	info.State = "Eliminated"
 	self:release(player, info)
 	local coins = self:reward(player, false)
-	Net.notify(player, string.format("NÓ đã kéo bạn xuống đáy tàu. Nhận %d xu. Về sảnh chờ...", coins))
-	self:notifyAll(player.DisplayName .. " đã bị loại.")
+	Net.notify(player, string.format("NÓ đã kéo bạn xuống đáy tàu. Nhận %d xu. Về sảnh chờ...", coins), "danger")
+	self:notifyAll(player.DisplayName .. " đã bị loại.", "danger")
 	if reload then
 		task.spawn(function()
 			if player.Parent then
@@ -2510,8 +2772,8 @@ function Round:escape(player)
 	info.State = "Escaped"
 	self:release(player, info)
 	local coins = self:reward(player, true)
-	Net.notify(player, string.format("Bạn đã thoát lên boong! Nhận %d xu.", coins))
-	self:notifyAll(player.DisplayName .. " đã thoát lên boong!")
+	Net.notify(player, string.format("Bạn đã thoát lên boong! Nhận %d xu.", coins), "success")
+	self:notifyAll(player.DisplayName .. " đã thoát lên boong!", "success")
 	task.spawn(function()
 		if player.Parent then
 			player:LoadCharacter()
@@ -2546,7 +2808,7 @@ end
 
 return Round
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">ShadowSensor</string><ProtectedString name="Source"><![CDATA[-- Luật cốt lõi của game: quái chỉ thấy bóng in trên mặt nước.
+<Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">ShadowSensor</string><ProtectedString name="Source"><![CDATA[-- Luật cốt lõi của game: quái chỉ thấy bóng in trên mặt nước.
 -- Một vật bị lộ khi:
 --   1. Nó nằm trong hình nón sáng của một đèn đang bật, không bị vật gì che.
 --   2. Tia sáng đi tiếp qua vật đó chạm mặt nước (không chạm thùng, sàn), HOẶC vật đó đang ở dưới nước.
@@ -2617,28 +2879,37 @@ return ShadowSensor
 ]]></ProtectedString></Properties></Item>
 </Item>
 </Item>
-<Item class="StarterPlayer" referent="RBX00000019"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000018"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX00000017"><Properties><string name="Name">Client</string></Properties><Item class="LocalScript" referent="RBX00000016"><Properties><string name="Name">Hud</string><ProtectedString name="Source"><![CDATA[-- Giao diện phía client: cảnh báo lộ bóng, viền đỏ khi quái lại gần, vệt bóng trên mặt nước,
--- đồng hồ chờ cứu, thông báo, xu và cảnh hù khi bị tóm.
+<Item class="StarterPlayer" referent="RBX0000001A"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000019"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX00000018"><Properties><string name="Name">Client</string></Properties><Item class="LocalScript" referent="RBX00000017"><Properties><string name="Name">Hud</string><ProtectedString name="Source"><![CDATA[-- Giao diện phía người chơi.
+--   Trên giữa: thẻ phòng + nhiệm vụ, chỉ báo con mắt (ẩn trong tối / lộ bóng).
+--   Trên phải: xu, có hiệu ứng +N khi nhận thêm.
+--   Bên trái: đồng đội và trạng thái của họ.
+--   Giữa: thẻ đếm ngược khi bị tóm. Dưới: thông báo có vạch màu theo loại.
+--   Toàn màn hình: viền đỏ khi quái lại gần, cảnh hù khi bị tóm.
+-- Màu và font lấy từ ReplicatedStorage.Shared.Theme.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Theme = require(Shared:WaitForChild("Theme"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
-local FONT = Enum.Font.GothamBold
+local C = Theme.Color
+local F = Theme.Font
 local rng = Random.new()
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "ShadowHud"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = player:WaitForChild("PlayerGui")
+local function reducedMotion()
+	local ok, value = pcall(function()
+		return GuiService.ReducedMotionEnabled
+	end)
+	return ok and value == true
+end
 
 local function make(className, props, parent)
 	local instance = Instance.new(className)
@@ -2649,9 +2920,83 @@ local function make(className, props, parent)
 	return instance
 end
 
-local function round(instance, radius)
-	make("UICorner", { CornerRadius = radius or UDim.new(0, 8) }, instance)
+local function corner(parent, radius)
+	return make("UICorner", { CornerRadius = radius or Theme.Radius }, parent)
 end
+
+local function stroke(parent, color, transparency)
+	return make("UIStroke", {
+		Color = color or C.Brass,
+		Thickness = 1,
+		Transparency = transparency or Theme.StrokeTransparency,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, parent)
+end
+
+local function padding(parent, vertical, horizontal)
+	return make("UIPadding", {
+		PaddingTop = UDim.new(0, vertical),
+		PaddingBottom = UDim.new(0, vertical),
+		PaddingLeft = UDim.new(0, horizontal),
+		PaddingRight = UDim.new(0, horizontal),
+	}, parent)
+end
+
+local function list(parent, direction, gap, horizontalAlign, verticalAlign)
+	return make("UIListLayout", {
+		FillDirection = direction,
+		Padding = UDim.new(0, gap),
+		HorizontalAlignment = horizontalAlign or Enum.HorizontalAlignment.Left,
+		VerticalAlignment = verticalAlign or Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, parent)
+end
+
+-- Thẻ nền tối, viền đồng thau, tự co theo nội dung.
+local function card(parent, props)
+	local frame = make("Frame", {
+		AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = C.Ink,
+		BackgroundTransparency = 0.15,
+	}, parent)
+	for key, value in props or {} do
+		frame[key] = value
+	end
+	corner(frame)
+	return frame, stroke(frame)
+end
+
+local function text(parent, props)
+	local label = make("TextLabel", {
+		AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		FontFace = F.Body,
+		TextSize = Theme.TextSize.Body,
+		TextColor3 = C.Text,
+	}, parent)
+	for key, value in props do
+		label[key] = value
+	end
+	return label
+end
+
+local gui = make("ScreenGui", {
+	Name = "ShadowHud",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, player:WaitForChild("PlayerGui"))
+
+-- Co giao diện trên màn hình nhỏ (điện thoại), phóng nhẹ trên màn hình lớn.
+local uiScale = make("UIScale", {}, gui)
+local function rescale()
+	local viewport = workspace.CurrentCamera.ViewportSize
+	uiScale.Scale = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.72, 1.15)
+end
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+rescale()
 
 -- Viền đỏ khi quái ở gần ------------------------------------------------------
 
@@ -2660,139 +3005,321 @@ local vignette = make("CanvasGroup", {
 	Size = UDim2.fromScale(1, 1),
 	BackgroundTransparency = 1,
 	GroupTransparency = 1,
+	ZIndex = 0,
 }, gui)
-
-local function edge(position, size, rotation)
-	local frame = make("Frame", {
-		Position = position,
-		Size = size,
-		BackgroundColor3 = Color3.fromRGB(150, 0, 0),
+for _, spec in {
+	{ UDim2.fromScale(0, 0), UDim2.fromScale(0.28, 1), 0 },
+	{ UDim2.fromScale(0.72, 0), UDim2.fromScale(0.28, 1), 180 },
+	{ UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.28), 90 },
+	{ UDim2.fromScale(0, 0.72), UDim2.fromScale(1, 0.28), 270 },
+} do
+	local edge = make("Frame", {
+		Position = spec[1],
+		Size = spec[2],
+		BackgroundColor3 = Color3.fromRGB(140, 0, 0),
 		BorderSizePixel = 0,
 	}, vignette)
-	make("UIGradient", { Rotation = rotation, Transparency = NumberSequence.new(0, 1) }, frame)
+	make("UIGradient", { Rotation = spec[3], Transparency = NumberSequence.new(0, 1) }, edge)
 end
-edge(UDim2.fromScale(0, 0), UDim2.fromScale(0.3, 1), 0)
-edge(UDim2.fromScale(0.7, 0), UDim2.fromScale(0.3, 1), 180)
-edge(UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.3), 90)
-edge(UDim2.fromScale(0, 0.7), UDim2.fromScale(1, 0.3), 270)
 
--- Cảnh báo lộ bóng -------------------------------------------------------------
+-- Xu (trên phải, cùng hàng với thanh công cụ Roblox) -----------------------------
 
-local banner = make("TextLabel", {
-	Name = "Exposed",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 64),
-	Size = UDim2.new(0.9, 0, 0, 40),
-	BackgroundColor3 = Color3.fromRGB(24, 4, 4),
-	BackgroundTransparency = 0.25,
-	TextColor3 = Color3.fromRGB(255, 96, 72),
-	Font = FONT,
-	TextSize = 20,
-	TextWrapped = true,
-	Text = "◉  BÓNG CỦA BẠN ĐANG IN TRÊN MẶT NƯỚC",
-	Visible = false,
-}, gui)
-make("UISizeConstraint", { MaxSize = Vector2.new(520, 40) }, banner)
-round(banner)
-
--- Xu --------------------------------------------------------------------------
-
-local coins = make("TextLabel", {
+local coinPill = card(gui, {
 	Name = "Coins",
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -16, 0, 16),
-	Size = UDim2.fromOffset(150, 36),
-	BackgroundColor3 = Color3.fromRGB(20, 20, 18),
-	BackgroundTransparency = 0.3,
-	TextColor3 = Color3.fromRGB(255, 214, 120),
-	Font = FONT,
+	Position = UDim2.new(1, -16, 0, 12),
+})
+padding(coinPill, 8, 14)
+list(coinPill, Enum.FillDirection.Horizontal, 8)
+local coinIcon = make("Frame", {
+	LayoutOrder = 1,
+	Size = UDim2.fromOffset(20, 20),
+	BackgroundColor3 = C.Lamp,
+}, coinPill)
+corner(coinIcon, UDim.new(0.5, 0))
+make("UIStroke", { Color = Color3.fromRGB(150, 110, 50), Thickness = 2 }, coinIcon)
+local coinValue = text(coinPill, {
+	LayoutOrder = 2,
+	FontFace = F.BodyBold,
 	TextSize = 20,
-	Text = "Xu: 0",
-}, gui)
-round(coins)
+	TextColor3 = C.Text,
+	Text = "0",
+})
 
-local function refreshCoins()
-	coins.Text = "Xu: " .. tostring(player:GetAttribute("Coins") or 0)
+local shownCoins = player:GetAttribute("Coins") or 0
+coinValue.Text = tostring(shownCoins)
+
+local function floatGain(amount)
+	local gain = text(gui, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 0, 62),
+		FontFace = F.BodyBold,
+		TextSize = 20,
+		TextColor3 = C.Lamp,
+		Text = "+" .. amount,
+	})
+	local info = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local goal = { TextTransparency = 1 }
+	if not reducedMotion() then
+		goal.Position = UDim2.new(1, -20, 0, 92)
+	end
+	local tween = TweenService:Create(gain, info, goal)
+	tween:Play()
+	tween.Completed:Once(function()
+		gain:Destroy()
+	end)
 end
-player:GetAttributeChangedSignal("Coins"):Connect(refreshCoins)
-refreshCoins()
 
--- Đồng hồ chờ cứu ---------------------------------------------------------------
+player:GetAttributeChangedSignal("Coins"):Connect(function()
+	local value = player:GetAttribute("Coins") or 0
+	if value > shownCoins then
+		floatGain(value - shownCoins)
+	end
+	shownCoins = value
+	coinValue.Text = tostring(value)
+end)
 
-local downed = make("TextLabel", {
-	Name = "Downed",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.4),
-	Size = UDim2.new(0.9, 0, 0, 80),
+-- Thẻ phòng + chỉ báo con mắt (trên giữa) ---------------------------------------
+
+local topStack = make("Frame", {
+	Name = "TopStack",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 12),
+	AutomaticSize = Enum.AutomaticSize.XY,
+	Size = UDim2.fromOffset(0, 0),
 	BackgroundTransparency = 1,
-	TextColor3 = Color3.fromRGB(255, 220, 200),
-	TextStrokeTransparency = 0.3,
-	Font = FONT,
-	TextSize = 26,
-	TextWrapped = true,
 	Visible = false,
 }, gui)
+list(topStack, Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Center)
 
--- Thông báo -------------------------------------------------------------------
+local roomCard = card(topStack, { LayoutOrder = 1 })
+padding(roomCard, 8, 16)
+list(roomCard, Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Center)
+local roomLabel = text(roomCard, {
+	LayoutOrder = 1,
+	FontFace = F.Label,
+	TextSize = 18,
+	TextColor3 = C.Lamp,
+})
+local objectiveLabel = text(roomCard, {
+	LayoutOrder = 2,
+	TextSize = 15,
+	TextColor3 = C.Text,
+	TextWrapped = true,
+})
+make("UISizeConstraint", { MaxSize = Vector2.new(440, math.huge) }, objectiveLabel)
+
+local stealth, stealthStroke = card(topStack, { LayoutOrder = 2 })
+stealth:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
+padding(stealth, 6, 14)
+list(stealth, Enum.FillDirection.Horizontal, 10)
+-- Con mắt vẽ bằng khung: mở = hình bầu dục có con ngươi, nhắm = một vạch.
+local eyeBox = make("Frame", {
+	LayoutOrder = 1,
+	Size = UDim2.fromOffset(24, 14),
+	BackgroundTransparency = 1,
+}, stealth)
+local eyeLid = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.new(1, 0, 0, 2),
+	BackgroundColor3 = C.Safe,
+	BackgroundTransparency = 0,
+}, eyeBox)
+corner(eyeLid, UDim.new(0.5, 0))
+local eyeStroke = make("UIStroke", { Color = C.Safe, Thickness = 2, Enabled = false }, eyeLid)
+local pupil = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(6, 6),
+	BackgroundColor3 = C.Danger,
+	Visible = false,
+}, eyeBox)
+corner(pupil, UDim.new(0.5, 0))
+local stealthLabel = text(stealth, {
+	LayoutOrder = 2,
+	FontFace = F.Label,
+	TextSize = 16,
+})
+
+local function setExposed(exposed)
+	if exposed then
+		eyeLid.Size = UDim2.fromScale(1, 1)
+		eyeLid.BackgroundTransparency = 1
+		eyeStroke.Enabled = true
+		eyeStroke.Color = C.Danger
+		pupil.Visible = true
+		stealthLabel.Text = "BÓNG CỦA BẠN ĐANG IN TRÊN MẶT NƯỚC"
+		stealthLabel.TextColor3 = C.Danger
+		stealthStroke.Color = C.Danger
+		stealth.BackgroundColor3 = Color3.fromRGB(36, 8, 6)
+	else
+		eyeLid.Size = UDim2.new(1, 0, 0, 2)
+		eyeLid.BackgroundTransparency = 0
+		eyeStroke.Enabled = false
+		pupil.Visible = false
+		stealthLabel.Text = "Ẩn trong bóng tối"
+		stealthLabel.TextColor3 = C.Safe
+		stealthStroke.Color = C.Brass
+		stealthStroke.Transparency = Theme.StrokeTransparency
+		stealth.BackgroundColor3 = C.Ink
+	end
+end
+setExposed(false)
+
+-- Đồng đội (bên trái) ---------------------------------------------------------
+
+local party = make("Frame", {
+	Name = "Party",
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 16, 0.42, 0),
+	AutomaticSize = Enum.AutomaticSize.XY,
+	Size = UDim2.fromOffset(0, 0),
+	BackgroundTransparency = 1,
+	Visible = false,
+}, gui)
+list(party, Enum.FillDirection.Vertical, 6)
+text(party, {
+	LayoutOrder = 0,
+	FontFace = F.Label,
+	TextSize = Theme.TextSize.Caption,
+	TextColor3 = C.TextMuted,
+	Text = "ĐỒNG ĐỘI",
+})
+local partyRows = {}
+
+local function partyRow(other)
+	local row = partyRows[other]
+	if row then
+		return row
+	end
+	local frame = card(party, {})
+	padding(frame, 5, 10)
+	list(frame, Enum.FillDirection.Horizontal, 8)
+	local dot = make("Frame", { LayoutOrder = 1, Size = UDim2.fromOffset(10, 10), BackgroundColor3 = C.Safe }, frame)
+	corner(dot, UDim.new(0.5, 0))
+	local name = text(frame, {
+		LayoutOrder = 2,
+		TextSize = 15,
+		Text = other.DisplayName,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	make("UISizeConstraint", { MaxSize = Vector2.new(150, 40) }, name)
+	local status = text(frame, { LayoutOrder = 3, FontFace = F.BodyBold, TextSize = 15 })
+	row = { Frame = frame, Dot = dot, Status = status }
+	partyRows[other] = row
+	return row
+end
+
+-- Thẻ khi bị tóm (giữa màn hình) ------------------------------------------------
+
+local downedCard, downedStroke = card(gui, {
+	Name = "Downed",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.36),
+	Visible = false,
+})
+downedStroke.Color = C.Danger
+downedStroke.Transparency = 0.2
+padding(downedCard, 16, 22)
+list(downedCard, Enum.FillDirection.Vertical, 10, Enum.HorizontalAlignment.Center)
+text(downedCard, {
+	LayoutOrder = 1,
+	FontFace = F.Display,
+	TextSize = Theme.TextSize.Display,
+	TextColor3 = C.Danger,
+	Text = "NÓ ĐÃ KÉO BẠN XUỐNG",
+})
+text(downedCard, {
+	LayoutOrder = 2,
+	TextColor3 = C.Text,
+	Text = "Chờ đồng đội đứng cạnh và giữ E để kéo bạn lên.",
+})
+local barTrack = make("Frame", {
+	LayoutOrder = 3,
+	Size = UDim2.fromOffset(320, 8),
+	BackgroundColor3 = C.InkRaised,
+}, downedCard)
+corner(barTrack, UDim.new(0.5, 0))
+local barFill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Danger }, barTrack)
+corner(barFill, UDim.new(0.5, 0))
+local downedTime = text(downedCard, {
+	LayoutOrder = 4,
+	FontFace = F.BodyBold,
+	TextColor3 = C.TextMuted,
+	TextSize = 15,
+})
+
+-- Thông báo (dưới giữa, phía trên thanh dụng cụ) ---------------------------------
 
 local toasts = make("Frame", {
 	Name = "Toasts",
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -110),
-	Size = UDim2.new(0.9, 0, 0, 220),
+	Position = UDim2.new(0.5, 0, 1, -104),
+	Size = UDim2.fromOffset(520, 240),
 	BackgroundTransparency = 1,
 }, gui)
-make("UISizeConstraint", { MaxSize = Vector2.new(560, 220) }, toasts)
-make("UIListLayout", {
-	VerticalAlignment = Enum.VerticalAlignment.Bottom,
-	HorizontalAlignment = Enum.HorizontalAlignment.Center,
-	SortOrder = Enum.SortOrder.LayoutOrder,
-	Padding = UDim.new(0, 6),
-}, toasts)
+make("UISizeConstraint", { MaxSize = Vector2.new(520, 240) }, toasts)
+list(toasts, Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Bottom)
 
+local MAX_TOASTS = 4
 local toastCount = 0
-Remotes.Notify.OnClientEvent:Connect(function(text)
+
+Remotes.Notify.OnClientEvent:Connect(function(message, kind)
 	toastCount += 1
-	local toast = make("TextLabel", {
+	local accent = Theme.ToastAccent[kind] or Theme.ToastAccent.info
+	local toast = make("Frame", {
 		LayoutOrder = toastCount,
-		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(16, 18, 20),
-		BackgroundTransparency = 0.2,
-		TextColor3 = Color3.fromRGB(236, 228, 210),
-		Font = FONT,
-		TextSize = 17,
-		TextWrapped = true,
-		Text = text,
+		Size = UDim2.new(1, 0, 0, 0),
+		BackgroundColor3 = C.Ink,
+		BackgroundTransparency = 0.12,
 	}, toasts)
-	round(toast)
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 12),
-		PaddingRight = UDim.new(0, 12),
-		PaddingTop = UDim.new(0, 8),
-		PaddingBottom = UDim.new(0, 8),
+	corner(toast)
+	local bar = make("Frame", {
+		Size = UDim2.new(0, 4, 1, -16),
+		Position = UDim2.fromOffset(8, 8),
+		BackgroundColor3 = accent,
 	}, toast)
+	corner(bar, UDim.new(0.5, 0))
+	local label = make("TextLabel", {
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, -24, 0, 0),
+		Position = UDim2.fromOffset(20, 0),
+		BackgroundTransparency = 1,
+		FontFace = F.Body,
+		TextSize = 16,
+		TextColor3 = C.Text,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = message,
+	}, toast)
+	padding(label, 9, 0)
 
-	local labels = {}
+	local frames = {}
 	for _, child in toasts:GetChildren() do
-		if child:IsA("TextLabel") then
-			table.insert(labels, child)
+		if child:IsA("Frame") then
+			table.insert(frames, child)
 		end
 	end
-	if #labels > 4 then
-		table.sort(labels, function(a, b)
-			return a.LayoutOrder < b.LayoutOrder
-		end)
-		labels[1]:Destroy()
+	table.sort(frames, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i = 1, #frames - MAX_TOASTS do
+		frames[i]:Destroy()
 	end
 
-	task.delay(4.5, function()
-		if toast.Parent then
-			local fade = TweenService:Create(toast, TweenInfo.new(0.5), { TextTransparency = 1, BackgroundTransparency = 1 })
-			fade:Play()
-			fade.Completed:Wait()
-			toast:Destroy()
+	task.delay(kind == "danger" and 6 or 4.5, function()
+		if not toast.Parent then
+			return
 		end
+		local info = TweenInfo.new(0.35)
+		TweenService:Create(toast, info, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(bar, info, { BackgroundTransparency = 1 }):Play()
+		local fade = TweenService:Create(label, info, { TextTransparency = 1 })
+		fade:Play()
+		fade.Completed:Wait()
+		toast:Destroy()
 	end)
 end)
 
@@ -2815,15 +3342,15 @@ for _ = 1, 14 do
 		BackgroundColor3 = Color3.fromRGB(230, 235, 200),
 		ZIndex = 51,
 	}, scare)
-	round(eye, UDim.new(0.5, 0))
-	local pupil = make("Frame", {
+	corner(eye, UDim.new(0.5, 0))
+	local eyePupil = make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.35, 0.35),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		ZIndex = 52,
 	}, eye)
-	round(pupil, UDim.new(0.5, 0))
+	corner(eyePupil, UDim.new(0.5, 0))
 	table.insert(scareEyes, { Frame = eye, Size = size })
 end
 local flash = make("Frame", {
@@ -2836,7 +3363,7 @@ local flash = make("Frame", {
 local function shakeCamera(duration)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
+	if not humanoid or reducedMotion() then
 		return
 	end
 	local started = os.clock()
@@ -2880,10 +3407,7 @@ end)
 
 -- Vệt bóng trên mặt nước (mọi người chơi đều thấy bóng của nhau) ------------------
 
-local blobFolder = Instance.new("Folder")
-blobFolder.Name = "ShadowBlobs"
-blobFolder.Parent = workspace
-
+local blobFolder = make("Folder", { Name = "ShadowBlobs" }, workspace)
 local blobs = {}
 local function getBlob(other)
 	local blob = blobs[other]
@@ -2911,6 +3435,10 @@ Players.PlayerRemoving:Connect(function(other)
 		blobs[other]:Destroy()
 		blobs[other] = nil
 	end
+	if partyRows[other] then
+		partyRows[other].Frame:Destroy()
+		partyRows[other] = nil
+	end
 end)
 
 -- Một chút ánh sáng quanh nhân vật để nhìn được đường (chỉ hiển thị, không ảnh hưởng luật bóng).
@@ -2931,13 +3459,44 @@ if player.Character then
 	task.spawn(onCharacter, player.Character)
 end
 
--- Cập nhật mỗi khung hình -------------------------------------------------------
+-- Cập nhật -----------------------------------------------------------------------
+
+local function updateParty(roundId)
+	local any = false
+	for _, other in Players:GetPlayers() do
+		local sameRound = roundId ~= nil and other ~= player and other:GetAttribute("RoundId") == roundId
+		if sameRound then
+			any = true
+			local row = partyRow(other)
+			local downedUntil = other:GetAttribute("DownedUntil")
+			if downedUntil then
+				local remaining = math.max(0, math.ceil(downedUntil - workspace:GetServerTimeNow()))
+				row.Dot.BackgroundColor3 = C.Danger
+				row.Status.Text = remaining .. "s"
+				row.Status.TextColor3 = C.Danger
+				row.Status.Visible = true
+			else
+				row.Dot.BackgroundColor3 = other:GetAttribute("Exposed") and C.Warning or C.Safe
+				row.Status.Visible = false
+			end
+		elseif partyRows[other] then
+			partyRows[other].Frame:Destroy()
+			partyRows[other] = nil
+		end
+	end
+	party.Visible = any
+end
 
 RunService.RenderStepped:Connect(function()
 	local now = os.clock()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local roundId = player:GetAttribute("RoundId")
+	local inRound = roundId ~= nil
+	local exposed = player:GetAttribute("Exposed") == true
+	local downedUntil = player:GetAttribute("DownedUntil")
 
+	-- Viền đỏ theo khoảng cách tới quái gần nhất.
 	local nearest = math.huge
 	if root then
 		for _, body in CollectionService:GetTagged("Monster") do
@@ -2947,28 +3506,41 @@ RunService.RenderStepped:Connect(function()
 			end
 		end
 	end
-	local exposed = player:GetAttribute("Exposed") == true
 	local danger = math.clamp((32 - nearest) / 24, 0, 1)
 	if exposed then
 		danger = math.max(danger, 0.3)
 	end
-	local pulse = 0.8 + 0.2 * math.sin(now * (5 + danger * 7))
+	local pulse = reducedMotion() and 1 or 0.8 + 0.2 * math.sin(now * (5 + danger * 7))
 	vignette.GroupTransparency = 1 - danger * pulse * 0.9
 
-	banner.Visible = exposed
-	if exposed then
-		banner.TextTransparency = 0.25 * (1 + math.sin(now * 10)) / 2
+	-- Thẻ phòng và con mắt.
+	topStack.Visible = inRound and downedUntil == nil
+	if topStack.Visible then
+		local room = player:GetAttribute("Room")
+		local roomName = player:GetAttribute("RoomName")
+		roomLabel.Text = room and string.format("Phòng %d/%d · %s", room, player:GetAttribute("RoomCount") or 4, roomName or "")
+			or "Đang vào tàu"
+		objectiveLabel.Text = player:GetAttribute("Objective") or ""
+		objectiveLabel.Visible = objectiveLabel.Text ~= ""
+		setExposed(exposed)
+		if exposed and not reducedMotion() then
+			stealthStroke.Transparency = 0.5 - 0.5 * math.abs(math.sin(now * 6))
+		end
 	end
 
-	local downedUntil = player:GetAttribute("DownedUntil")
+	-- Thẻ bị tóm.
 	if downedUntil then
-		local remaining = math.max(0, math.ceil(downedUntil - workspace:GetServerTimeNow()))
-		downed.Visible = true
-		downed.Text = string.format("NÓ đã kéo bạn xuống nước!\nChờ đồng đội kéo lên: %d giây", remaining)
+		local remaining = math.max(0, downedUntil - workspace:GetServerTimeNow())
+		downedCard.Visible = true
+		barFill.Size = UDim2.fromScale(math.clamp(remaining / Config.Downed.Duration, 0, 1), 1)
+		downedTime.Text = string.format("Còn %d giây", math.ceil(remaining))
 	else
-		downed.Visible = false
+		downedCard.Visible = false
 	end
 
+	updateParty(roundId)
+
+	-- Vệt bóng trên mặt nước.
 	for _, other in Players:GetPlayers() do
 		local point = other:GetAttribute("ShadowPoint")
 		if point then

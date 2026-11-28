@@ -17,9 +17,10 @@ folder.Parent = ReplicatedStorage
 
 local Net = {}
 
-function Net.notify(player, text)
+-- kind: "info" (mặc định), "success", "warning", "danger". Quyết định màu vạch của thông báo.
+function Net.notify(player, text, kind)
 	if player.Parent then
-		notifyEvent:FireClient(player, text)
+		notifyEvent:FireClient(player, text, kind or "info")
 	end
 end
 

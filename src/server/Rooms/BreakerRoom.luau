@@ -8,6 +8,8 @@ local MapBuilder = require(script.Parent.Parent.MapBuilder)
 
 local BreakerRoom = {}
 BreakerRoom.Name = "BreakerRoom"
+BreakerRoom.DisplayName = "Phòng cầu dao"
+BreakerRoom.Objective = "Giữ E ở cầu dao để tắt một nhóm đèn trong 8 giây."
 
 local FLICKER_TIME = 1.5
 
@@ -39,7 +41,10 @@ local function makeLever(ctx, position, group)
 			return
 		end
 		group.OffUntil = os.clock() + Config.Breaker.OffTime
-		ctx.Round:notifyAll(string.format("%s ngắt %s trong %d giây!", player.DisplayName, group.Label, Config.Breaker.OffTime))
+		ctx.Round:notifyAll(
+			string.format("%s ngắt %s trong %d giây!", player.DisplayName, group.Label, Config.Breaker.OffTime),
+			"info"
+		)
 	end)
 	table.insert(group.Handles, { Part = handle, Pivot = pivot })
 end
@@ -109,7 +114,11 @@ function BreakerRoom.build(ctx)
 	makeLever(ctx, ctx.at(-6, R.DeckTop, islandZ), groups.Red)
 	makeLever(ctx, ctx.at(6, R.DeckTop, islandZ), groups.Blue)
 
-	MapBuilder.roomSign(ctx, "CẦU DAO: GIỮ E ĐỂ NGẮT MỘT NHÓM ĐÈN TRONG 8 GIÂY.\nĐÈN ĐỎ VÀ ĐÈN XANH CÓ CẦU DAO RIÊNG.")
+	MapBuilder.roomSign(
+		ctx,
+		"CẢ PHÒNG ĐỀU SÁNG",
+		"Giữ E ở cầu dao để tắt một nhóm đèn trong 8 giây. Đèn đỏ và đèn xanh có cầu dao riêng."
+	)
 
 	local room = {}
 	function room.update(_dt, now)

@@ -8,6 +8,8 @@ local MapBuilder = require(script.Parent.Parent.MapBuilder)
 
 local CargoHold = {}
 CargoHold.Name = "CargoHold"
+CargoHold.DisplayName = "Khoang hàng"
+CargoHold.Objective = "Nhảy qua các thùng hàng. Tránh khe nước dưới đèn."
 
 local CRATE_COLORS = {
 	Color3.fromRGB(104, 76, 48),
@@ -54,7 +56,11 @@ function CargoHold.build(ctx)
 	end
 
 	MapBuilder.driftwoodPile(ctx, ctx.at(-15, R.DeckTop, 5))
-	MapBuilder.roomSign(ctx, "NÓ SỐNG DƯỚI NƯỚC VÀ CHỈ NHÌN LÊN.\nĐỨNG DƯỚI ĐÈN MÀ BÓNG RƠI XUỐNG NƯỚC LÀ NÓ THẤY BẠN.")
+	MapBuilder.roomSign(
+		ctx,
+		"NÓ CHỈ NHÌN LÊN",
+		"Đứng dưới đèn mà bóng rơi xuống nước là nó thấy bạn. Đứng trên thùng thì an toàn."
+	)
 
 	return {}
 end

@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 local MapBuilder = require(script.Parent.MapBuilder)
 local Net = require(script.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
@@ -19,23 +20,55 @@ local function at(x, y, z)
 	return Config.Lobby.Origin + Vector3.new(x, y, z)
 end
 
-local function billboard(adornee, text, offsetY)
+-- Thẻ nổi trong không gian 3D. Kích thước tính bằng stud nên đứng xa thì nhỏ lại,
+-- đứng gần không bị phình to che màn hình (lỗi của bản trước).
+local function worldCard(adornee, size, offsetY, accent)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(260, 110)
-	gui.StudsOffset = Vector3.new(0, offsetY, 0)
-	gui.AlwaysOnTop = false
+	gui.Name = "Card"
+	gui.Size = UDim2.fromScale(size.X, size.Y)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
 	gui.LightInfluence = 0
-	gui.MaxDistance = 80
+	gui.MaxDistance = 90
+	gui.Adornee = adornee
 	gui.Parent = adornee
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = Theme.Color.Ink
+	card.BackgroundTransparency = 0.12
+	card.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.08, 0)
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = accent or Theme.Color.Brass
+	stroke.Thickness = 2
+	stroke.Transparency = 0.35
+	stroke.Parent = card
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.06, 0)
+	padding.PaddingRight = UDim.new(0.06, 0)
+	padding.PaddingTop = UDim.new(0.08, 0)
+	padding.PaddingBottom = UDim.new(0.08, 0)
+	padding.Parent = card
+	return card
+end
+
+-- Một dòng chữ trong thẻ: chiếm dải [top, top + height] theo chiều cao thẻ, chữ tự co vừa.
+local function cardText(card, top, height, font, color, maxSize, text)
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
+	label.Position = UDim2.fromScale(0, top)
+	label.Size = UDim2.fromScale(1, height)
 	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.fromRGB(240, 230, 210)
-	label.TextStrokeTransparency = 0.4
+	label.FontFace = font
+	label.TextColor3 = color
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.Text = text
-	label.Parent = gui
+	label.TextWrapped = true
+	label.Text = text or ""
+	label.Parent = card
+	local constraint = Instance.new("UITextSizeConstraint")
+	constraint.MaxTextSize = maxSize
+	constraint.Parent = label
 	return label
 end
 
@@ -71,7 +104,12 @@ local function shopStand(parent, position, itemKey, description, onBuy)
 		Material = Enum.Material.WoodPlanks,
 		Color = Color3.fromRGB(96, 70, 46),
 	})
-	billboard(counter, string.format("%s — %d xu\n%s", item.DisplayName, item.Price, description), 4.5)
+
+	local card = worldCard(counter, Vector2.new(7, 3.6), 3.8)
+	cardText(card, 0, 0.32, Theme.Font.Display, Theme.Color.Text, 40, item.DisplayName)
+	cardText(card, 0.36, 0.22, Theme.Font.BodyBold, Theme.Color.Lamp, 30, string.format("%d xu", item.Price))
+	cardText(card, 0.64, 0.36, Theme.Font.Body, Theme.Color.TextMuted, 24, description)
+
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = string.format("Mua (%d xu)", item.Price)
 	prompt.ObjectText = item.DisplayName
@@ -84,11 +122,60 @@ local function shopStand(parent, position, itemKey, description, onBuy)
 		end
 		if PlayerData.spend(player, item.Price) then
 			onBuy(player)
-			Net.notify(player, "Đã mua " .. item.DisplayName .. ". Dụng cụ sẽ có trong túi khi vào lượt chơi.")
+			Net.notify(player, "Đã mua " .. item.DisplayName .. ". Dụng cụ sẽ có trong túi khi vào lượt chơi.", "success")
 		else
-			Net.notify(player, "Không đủ xu. Thoát khỏi tàu để kiếm thêm.")
+			local missing = item.Price - PlayerData.get(player).Coins
+			Net.notify(player, string.format("Còn thiếu %d xu. Thoát khỏi tàu để kiếm thêm.", missing), "warning")
 		end
 	end)
+end
+
+local function padCard(pad, anchor)
+	local settings = pad.Settings
+	local card = worldCard(anchor, Vector2.new(11, 5.6), 5.5, settings.Color)
+	cardText(card, 0, 0.3, Theme.Font.Display, settings.Color, 64, settings.DisplayName)
+	cardText(
+		card,
+		0.32,
+		0.16,
+		Theme.Font.Body,
+		Theme.Color.TextMuted,
+		26,
+		string.format("%d quái mỗi phòng · Thưởng %d xu", settings.Monsters, settings.Reward)
+	)
+
+	-- 4 chấm = 4 chỗ trong nhóm.
+	local row = Instance.new("Frame")
+	row.Position = UDim2.fromScale(0, 0.53)
+	row.Size = UDim2.fromScale(1, 0.13)
+	row.BackgroundTransparency = 1
+	row.Parent = card
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Padding = UDim.new(0.03, 0)
+	layout.Parent = row
+	pad.Dots = {}
+	for i = 1, Config.Party.MaxSize do
+		local dot = Instance.new("Frame")
+		dot.LayoutOrder = i
+		dot.Size = UDim2.fromScale(1, 1)
+		dot.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		dot.BackgroundColor3 = Theme.Color.InkRaised
+		dot.Parent = row
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = dot
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = settings.Color
+		stroke.Thickness = 1.5
+		stroke.Transparency = 0.3
+		stroke.Parent = dot
+		pad.Dots[i] = dot
+	end
+
+	pad.Status = cardText(card, 0.72, 0.28, Theme.Font.Label, Theme.Color.Text, 40)
 end
 
 local function build()
@@ -139,25 +226,19 @@ local function build()
 	end
 
 	local titlePosition = at(0, 12, -54)
-	MapBuilder.sign(
-		folder,
-		CFrame.lookAt(titlePosition, titlePosition + Vector3.zAxis),
-		Vector3.new(50, 12, 0.4),
-		Config.GameName .. "\n" .. Config.GameNameVi,
-		Color3.fromRGB(255, 214, 150)
-	)
+	MapBuilder.sign(folder, CFrame.lookAt(titlePosition, titlePosition + Vector3.zAxis), Vector3.new(44, 11, 0.4), {
+		Title = Config.GameName,
+		Body = Config.GameNameVi,
+	})
 	local rulesPosition = at(-54, 8, 0)
-	MapBuilder.sign(
-		folder,
-		CFrame.lookAt(rulesPosition, rulesPosition + Vector3.xAxis),
-		Vector3.new(40, 12, 0.4),
-		"CÁCH CHƠI\n"
-			.. "1. Dưới nước có một sinh vật chỉ nhìn lên trên.\n"
+	MapBuilder.sign(folder, CFrame.lookAt(rulesPosition, rulesPosition + Vector3.xAxis), Vector3.new(36, 14, 0.4), {
+		Title = "CÁCH CHƠI",
+		Body = "1. Dưới nước có một sinh vật chỉ nhìn lên trên.\n"
 			.. "2. Đứng dưới đèn mà bóng rơi xuống nước là nó thấy bạn.\n"
-			.. "3. Đứng trên thùng thì bóng rơi lên thùng: an toàn.\n"
+			.. "3. Đứng trên thùng thì bóng rơi lên thùng, an toàn.\n"
 			.. "4. Bị tóm thì đồng đội giữ E để kéo bạn lên.\n"
-			.. "5. Mở 2 van ở buồng máy rồi chạy lên boong."
-	)
+			.. "5. Mở 2 van ở buồng máy rồi chạy lên boong.",
+	})
 
 	-- Bục chọn độ khó.
 	local order = {}
@@ -168,31 +249,32 @@ local function build()
 		return a.Settings.Order < b.Settings.Order
 	end)
 	for i, entry in order do
-		local pad = MapBuilder.part(folder, {
+		local padPart = MapBuilder.part(folder, {
 			Name = "Pad_" .. entry.Name,
 			Size = Vector3.new(16, 0.6, 16),
 			Position = at(-30 + (i - 1) * 30, 0.3, 25),
 			Material = Enum.Material.Neon,
 			Color = entry.Settings.Color,
-			Transparency = 0.45,
+			Transparency = 0.55,
 		})
 		local anchor = MapBuilder.part(folder, {
 			Name = "PadLabel",
 			Size = Vector3.new(1, 1, 1),
-			Position = pad.Position + Vector3.new(0, 1, 0),
+			Position = padPart.Position + Vector3.new(0, 1, 0),
 			Transparency = 1,
 			CanCollide = false,
 			CanQuery = false,
 		})
-		table.insert(pads, {
+		local pad = {
 			Difficulty = entry.Name,
 			Settings = entry.Settings,
-			Part = pad,
-			Label = billboard(anchor, "", 6),
+			Part = padPart,
 			Members = {},
 			Warned = {},
 			Countdown = nil,
-		})
+		}
+		padCard(pad, anchor)
+		table.insert(pads, pad)
 	end
 
 	shopStand(folder, at(-14, 0, -30), "Flash", "2 lần dùng. Làm quái lóa mắt 5 giây.", function(player)
@@ -215,28 +297,21 @@ local function isOnPad(pad, player)
 	return math.abs(rel.X) <= half.X and math.abs(rel.Z) <= half.Z and rel.Y > 0 and rel.Y < 8
 end
 
-local function refreshLabel(pad)
+local function refreshCard(pad)
 	local settings = pad.Settings
-	local status
+	for i, dot in pad.Dots do
+		dot.BackgroundColor3 = i <= #pad.Members and settings.Color or Theme.Color.InkRaised
+	end
 	if pad.Countdown then
-		status = string.format("Bắt đầu sau %d giây", math.ceil(pad.Countdown))
+		pad.Status.Text = string.format("Vào tàu sau %d", math.ceil(pad.Countdown))
+		pad.Status.TextColor3 = Theme.Color.Lamp
+	elseif settings.RequiredNormalWins > 0 then
+		pad.Status.Text = string.format("Mở khi thắng Thường %d lần", settings.RequiredNormalWins)
+		pad.Status.TextColor3 = Theme.Color.TextMuted
 	else
-		status = "Đứng vào để lập nhóm"
+		pad.Status.Text = "Đứng lên bục để lập nhóm"
+		pad.Status.TextColor3 = Theme.Color.Text
 	end
-	local lock = ""
-	if settings.RequiredNormalWins > 0 then
-		lock = string.format("\n(Cần thắng Thường %d lần)", settings.RequiredNormalWins)
-	end
-	pad.Label.Text = string.format(
-		"%s · %d quái/phòng · %d xu%s\n%d/%d người\n%s",
-		settings.DisplayName,
-		settings.Monsters,
-		settings.Reward,
-		lock,
-		#pad.Members,
-		Config.Party.MaxSize,
-		status
-	)
 end
 
 local function update()
@@ -252,11 +327,12 @@ local function update()
 					Net.notify(
 						player,
 						string.format(
-							"Độ khó %s mở khi bạn thắng Thường %d lần (hiện tại %d).",
+							"Độ khó %s mở khi bạn thắng Thường %d lần (bạn đã thắng %d).",
 							pad.Settings.DisplayName,
 							pad.Settings.RequiredNormalWins,
 							wins
-						)
+						),
+						"warning"
 					)
 				end
 			else
@@ -286,7 +362,7 @@ local function update()
 		else
 			pad.Countdown = nil
 		end
-		refreshLabel(pad)
+		refreshCard(pad)
 	end
 end
 

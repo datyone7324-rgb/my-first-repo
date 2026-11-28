@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local MapBuilder = {}
 
@@ -42,7 +43,27 @@ end
 
 local part = MapBuilder.part
 
-function MapBuilder.sign(parent, cframe, size, text, textColor)
+local function label(parent, props)
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.TextScaled = true
+	text.TextWrapped = true
+	for key, value in props do
+		text[key] = value
+	end
+	text.Parent = parent
+	return text
+end
+
+local function maxTextSize(parent, size)
+	local constraint = Instance.new("UITextSizeConstraint")
+	constraint.MaxTextSize = size
+	constraint.Parent = parent
+end
+
+-- Biển báo gắn tường. options: { Title = "...", Body = "...", Accent = Color3 }
+-- Có Title và Body: tiêu đề màu đèn ở trên, nội dung ở dưới. Chỉ một trong hai: chiếm cả biển.
+function MapBuilder.sign(parent, cframe, size, options)
 	local board = part(parent, {
 		Name = "Sign",
 		Size = size,
@@ -58,28 +79,57 @@ function MapBuilder.sign(parent, cframe, size, text, textColor)
 	gui.LightInfluence = 0 -- đọc được cả trong bóng tối
 	gui.Parent = board
 
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextColor3 = textColor or COLORS.SignText
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.Text = text
-	label.Parent = gui
-
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = Theme.Color.Ink
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = options.Accent or Theme.Color.Brass
+	stroke.Thickness = 6
+	stroke.Transparency = 0.35
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = frame
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 16)
-	padding.PaddingRight = UDim.new(0, 16)
-	padding.PaddingTop = UDim.new(0, 8)
-	padding.PaddingBottom = UDim.new(0, 8)
-	padding.Parent = label
+	padding.PaddingLeft = UDim.new(0.04, 0)
+	padding.PaddingRight = UDim.new(0.04, 0)
+	padding.PaddingTop = UDim.new(0.1, 0)
+	padding.PaddingBottom = UDim.new(0.1, 0)
+	padding.Parent = frame
+
+	local hasBoth = options.Title ~= nil and options.Body ~= nil
+	if options.Title then
+		local title = label(frame, {
+			Name = "Title",
+			Size = UDim2.fromScale(1, hasBoth and 0.4 or 1),
+			FontFace = Theme.Font.Display,
+			TextColor3 = options.Accent or Theme.Color.Lamp,
+			Text = options.Title,
+		})
+		maxTextSize(title, 120)
+	end
+	if options.Body then
+		local body = label(frame, {
+			Name = "Body",
+			Position = UDim2.fromScale(0, hasBoth and 0.46 or 0),
+			Size = UDim2.fromScale(1, hasBoth and 0.54 or 1),
+			FontFace = Theme.Font.Body,
+			TextColor3 = Theme.Color.Text,
+			LineHeight = 1.1,
+			Text = options.Body,
+		})
+		maxTextSize(body, 60)
+	end
 	return board
 end
 
 -- Biển báo phía trên cửa vào của phòng, quay vào trong phòng.
-function MapBuilder.roomSign(ctx, text)
+function MapBuilder.roomSign(ctx, title, body)
 	local position = ctx.at(0, 24.5, 1.15)
-	return MapBuilder.sign(ctx.Model, CFrame.lookAt(position, position + Vector3.zAxis), Vector3.new(26, 5, 0.2), text)
+	return MapBuilder.sign(ctx.Model, CFrame.lookAt(position, position + Vector3.zAxis), Vector3.new(26, 5.5, 0.2), {
+		Title = title,
+		Body = body,
+	})
 end
 
 -- Vách ngăn cuối phòng, có một ô cửa.
