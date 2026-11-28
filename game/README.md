@@ -63,9 +63,15 @@ tap it again to use it.
 
 ### Rooms
 
+Each room is about five times the length of a single obstacle course. It holds
+three copies of the room's obstacle set, joined by two fields of square blocks
+to jump across. The walkway at the start of each copy is a checkpoint (Retry
+room returns you there). Distant parts of the hall fade into haze, and mist
+drifts low over the water.
+
 | # | Room | Rule |
 |---|---|---|
-| 1 | Frozen Aisle | Hinged freezer lids open in a wave; only shut lids hold you |
+| 1 | Frozen Aisle | Freezers and crates that stay still: a calm room to learn jumping |
 | 2 | Cold Storage | Pallets on rails; a shut door knocks you off (every other trip) |
 | 3 | Express Lanes | Conveyor belts in both directions |
 | 4 | Returns Bay | Floating trays sink under your weight |

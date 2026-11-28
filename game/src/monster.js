@@ -219,7 +219,7 @@ export class Monster {
   _spawnPoint(room) {
     const b = room.bounds;
     const side = Math.random() < 0.5 ? -1 : 1;
-    return new THREE.Vector3(side * (b.maxX - 3.5), -1.2, lerp(b.maxZ, b.minZ, 0.72));
+    return new THREE.Vector3(side * (b.maxX - 3.5), -1.2, b.maxZ - Math.min((b.maxZ - b.minZ) * 0.72, 24));
   }
 
   reset(room) {
@@ -483,7 +483,9 @@ export class Monster {
     let x;
     if (side) x = (Math.random() < 0.5 ? -1 : 1) * lerp(4.5, b.maxX - m, Math.random());
     else x = lerp(b.minX + m, b.maxX - m, Math.random());
-    const z = lerp(b.minZ + m + 2, b.maxZ - m - 4, Math.random());
+    // rooms are long: patrol the stretch of water around its current position, drifting forward
+    const zmin = Math.max(b.minZ + m + 2, this.pos.z - 26), zmax = Math.min(b.maxZ - m - 4, this.pos.z + 18);
+    const z = zmax > zmin ? lerp(zmin, zmax, Math.random()) : lerp(b.minZ + m + 2, b.maxZ - m - 4, Math.random());
     this.waypoint.set(x, 0, z);
     if (this.state === 'idle' || this.state === 'patrol') this.state = 'patrol';
   }

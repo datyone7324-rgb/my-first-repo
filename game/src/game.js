@@ -12,6 +12,7 @@ import { Monster } from './monster.js';
 import { Items, SLOTS } from './items.js';
 import { buildFacility, W } from './rooms.js';
 import { UI } from './ui.js';
+import { Mist } from './mist.js';
 
 const LIGHT_POOL = 6;
 const _v = new THREE.Vector3();
@@ -38,8 +39,8 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x040909);
-    this.scene.fog = new THREE.FogExp2(0x050c0d, 0.034);
+    this.scene.background = new THREE.Color(0x0c1a1b);
+    this.scene.fog = new THREE.FogExp2(0x0f2223, 0.03);
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, 16 / 9, 0.05, 140);
     this.scene.add(this.camera);
     this.scene.add(new THREE.HemisphereLight(0x3d6660, 0x2a0c08, 0.9));
@@ -68,6 +69,7 @@ export class Game {
     this.monsterLight.target.position.set(0, -2.5, 8);
     this.monster.lamp.add(this.monsterLight.target);
 
+    this.mist = new Mist(this.scene);
     this.buildWorld('normal');
     this.applyAllSettings();
     window.addEventListener('resize', () => this.resize());
@@ -106,21 +108,26 @@ export class Game {
     this.physics.setActiveRooms(set);
     this.activeRooms = [...set].sort((a, b) => a - b).map((k) => this.rooms[k]);
     this.rooms.forEach((r, k) => {
-      const vis = set.has(k) || k === i + 2;
+      const vis = set.has(k);
       r.setVisible(vis);
       for (const p of r.pickups) p.group.visible = vis && !p.collected;
     });
     for (const r of this.rooms) if (!set.has(r.index)) r.stopSounds();
     this.rooms[i].startSounds();
     this.assignLights(i);
-    const lamps = [...this.rooms[i].lampPoints];
-    if (this.rooms[i + 1]) lamps.push(...this.rooms[i + 1].lampPoints.slice(0, 4));
-    this.water.setLamps(lamps);
   }
 
-  assignLights(i) {
-    const anchors = [...this.rooms[i].lightAnchors];
-    if (this.rooms[i + 1]) anchors.push(...this.rooms[i + 1].lightAnchors.slice(0, 2));
+  /** Give the fixed light pool to the anchors nearest to the viewer (rooms are long). */
+  assignLights(i, around = null) {
+    const p = around || this.rooms[i].spawn;
+    this._lightCenter = p.clone();
+    const pool = [];
+    for (const k of [i - 1, i, i + 1]) if (this.rooms[k]) pool.push(...this.rooms[k].lightAnchors);
+    const anchors = pool.sort((a, b) => a.pos.distanceToSquared(p) - b.pos.distanceToSquared(p)).slice(0, this.lights.length);
+    const lamps = [];
+    for (const k of [i - 1, i, i + 1]) if (this.rooms[k]) lamps.push(...this.rooms[k].lampPoints);
+    lamps.sort((a, b) => a.pos.distanceToSquared(p) - b.pos.distanceToSquared(p));
+    this.water.setLamps(lamps.slice(0, 12));
     for (let k = 0; k < this.lights.length; k++) {
       const l = this.lights[k];
       const a = anchors[k];
@@ -163,6 +170,7 @@ export class Game {
     this.stats = { splashes: 0, earned: 0, roomSplashes: 0 };
     this.runTime = 0;
     this.checkpoint = 0;
+    this.subCheckpoint = 0;
     this.playerRoom = 0;
     this.cameraRig.override = null;
     const r0 = this.rooms[0];
@@ -191,11 +199,13 @@ export class Game {
     if (this.rooms[this.checkpoint - 1]) this.rooms[this.checkpoint - 1].reset();
     this.items.restore(this.roomSnapshot);
     this.cameraRig.override = null;
-    this.player.reset(room.spawn, room.spawnYaw);
+    const cp = room.checkpoints[this.subCheckpoint || 0] || room.spawn;
+    this.player.reset(cp, room.spawnYaw);
     this.player.touchedWaterThisRoom = false;
     this.monster.reset(room);
     this.playerRoom = this.checkpoint;
     this.setActiveRoom(this.checkpoint);
+    this.assignLights(this.checkpoint, cp);
     this.ui.show('none');
     this.ui.showHUD(true);
     this.ui.updateInventory();
@@ -297,6 +307,7 @@ export class Game {
     if (!this.player.touchedWaterThisRoom) earned += rw.dryRoomBonus;
     this.stats.earned += Math.round(earned * mult);
     this.checkpoint = i;
+    this.subCheckpoint = 0;
     this.player.touchedWaterThisRoom = false;
     this.roomSnapshot = this.items.snapshot();
     const r = this.rooms[i];
@@ -347,8 +358,9 @@ export class Game {
     const q = s.quality;
     const dpr = window.devicePixelRatio || 1;
     this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'medium' ? Math.min(dpr, 1.25) : 0.75);
-    this.scene.fog.density = q === 'low' ? 0.042 : 0.034;
-    this.camera.far = q === 'low' ? 80 : 140;
+    this.scene.fog.density = q === 'low' ? 0.036 : 0.03;
+    this.camera.far = q === 'low' ? 75 : 95;
+    if (this.mist) this.mist.setCount(q === 'low' ? 20 : q === 'medium' ? 45 : 70);
     this.camera.updateProjectionMatrix();
     if (this.water) {
       this.water.setFog(this.scene.fog.color, this.scene.fog.density);
@@ -509,12 +521,28 @@ export class Game {
       const r = this.rooms[idx];
       if (z < r.z0 - 0.6) this.enterRoom(idx);
     }
+    // mid-room checkpoints: the walkway at the start of each copy of the course
+    const cr = this.rooms[this.checkpoint];
+    if (this.player.grounded && idx === this.checkpoint) {
+      for (let k = (this.subCheckpoint || 0) + 1; k < cr.checkpoints.length; k++) {
+        const c = cr.checkpoints[k];
+        if (Math.abs(z - c.z) < 1.8 && Math.abs(this.player.pos.y - c.y) < 0.2 && Math.abs(this.player.pos.x) < 3) {
+          this.subCheckpoint = k;
+          this.roomSnapshot = this.items.snapshot();
+          this.ui.toast('Checkpoint');
+          this.audio.ui_pickup();
+        }
+      }
+    }
     const last = this.rooms[this.rooms.length - 1];
     if (this.checkpoint === this.rooms.length - 1 && z < last.z0 - last.L - 1.2) this.escape();
   }
 
   updateLights(dt) {
     const t = performance.now() / 1000;
+    const focus = this.state === 'menu' ? this.camera.position : this.player.pos;
+    if (this.activeRooms && this._lightCenter && focus.distanceTo(this._lightCenter) > 4) this.assignLights(this.playerRoom ?? this.checkpoint, focus);
+    this.mist.update(dt, this.camera.position);
     for (const l of this.lights) {
       const u = l.userData;
       let k = 1;

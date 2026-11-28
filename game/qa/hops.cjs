@@ -42,7 +42,7 @@ const { chromium } = require('playwright');
     const out=[];
     // R1 freezers: hop each lid when it is closed (lid angle 0)
     { const r=g.rooms[0]; const lids=r.obstacles; const F=[[-1.5,-5.5],[1.5,-8.3],[-1.2,-11.1],[1.6,-13.9],[-1.4,-16.7],[1.3,-19.5],[-1.1,-22.3],[1.4,-25.0]];
-      const hops=F.map(([x,z],i)=>({to:[x,z], when:()=>lids[i].angle===0 && (((lids[i].o.phase+r.t)%lids[i].o.segs.reduce((a,b)=>a+b.d,0))+20)%lids[i].o.segs.reduce((a,b)=>a+b.d,0) < 1.2, tol:1.2}));
+      const hops=F.map(([x,z],i)=>({to:[x,z], tol:1.2}));
       hops.push({to:[0,-28], tol:1.5});
       out.push('R1 freezers: '+run(0,[-1.2,0.6,-3.0],hops,T(0,5.3,0.5))); }
     // R3 belts

@@ -64,7 +64,7 @@ const { chromium } = require('playwright');
         {when:()=>pal[0].k===1, walk:0.8, ok:()=>P.grounded&&lz(r)<-13.4&&P.pos.y>0.55},
       ], T(0,16,0.5))); }
     // Room 7 racks: hop shelves in sequence
-    { const r=g.rooms[6]; const sh=r.obstacles.filter(o=>o.o&&o.o.sound==='shelf');
+    { const r=g.rooms[6]; const sh=r.obstacles.filter(o=>o.o&&o.o.sound==='shelf').slice(0,6);
       const legs=[]; sh.forEach((s,i)=>legs.push({when:()=>s.k===0, ok:()=>P.grounded&&P.pos.x>0.4 && Math.abs(lz(r)-[-5.7,-9.1,-12.5,-15.9,-19.3,-22.7][i])<1.3}));
       legs.push({when:()=>true, ok:()=>P.grounded&&lz(r)<-25.3});
       out.push('R7 racks: '+route(6,[1.4,0.6,-3.2],legs, T(0,6.8,0.4))); }

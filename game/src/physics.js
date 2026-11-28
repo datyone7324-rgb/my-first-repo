@@ -154,7 +154,9 @@ export class PhysicsWorld {
     for (const c of this.active) {
       if (!c.active) continue;
       if (filter && !filter(c)) continue;
-      // cheap reject: distance from ray to centre
+      // cheap reject: box entirely out of reach of this ray
+      const lim = bestT + c.radius;
+      if (c.center.distanceToSquared(o) > lim * lim) continue;
       if (c.ray(o, d, bestT, hit)) {
         if (hit.t <= bestT) {
           bestT = hit.t;

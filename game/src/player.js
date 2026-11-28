@@ -120,7 +120,7 @@ export class Player {
     const dl = Math.hypot(dx, dz);
     const maxStep = accel * dt;
     if (dl > maxStep) { dx *= maxStep / dl; dz *= maxStep / dl; }
-    if (!this.grounded && !inWater && !moving) { dx *= 0.5; dz *= 0.5; } // releasing input in the air brakes, but keeps some momentum
+    // releasing input in the air brakes (Roblox-style precise landings)
     this.vel.x += dx;
     this.vel.z += dz;
     if (moving && !inWater) this.facing = Math.atan2(-wx, -wz);

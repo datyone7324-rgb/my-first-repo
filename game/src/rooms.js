@@ -19,7 +19,12 @@ export class Room {
     this.name = def.name;
     this.instruction = def.instruction;
     this.z0 = z0;
-    this.L = def.L;
+    this.coreL = def.L;
+    this.copies = 3;
+    this.gap = Math.round(def.L * 0.9); // length of each block field between copies
+    this.L = this.copies * this.coreL + (this.copies - 1) * this.gap; // ~5x the original room
+    this.segStride = this.coreL + this.gap;
+    this.checkpoints = [];
     this.H = def.H || 6.5;
     this.group = new THREE.Group();
     this.group.position.set(0, 0, z0);
@@ -77,6 +82,30 @@ class RoomBuilder {
     this.m = getMaterials();
     this.decor = { cans: [], boxes: [] };
     this.rng = mulberry32(room.index * 101 + 3);
+    this.group = room.group; // where geometry goes (a segment sub-group while building copies)
+    this.zShift = 0; // z offset of the current segment inside the room
+    this.coreMode = false;
+    this.firstCopy = true;
+    this.lastCopy = true;
+    this.shellOpts = null;
+  }
+
+  /** Start building one copy of the room's obstacle set at local z offset. */
+  beginSegment(zShift, first, last) {
+    const g = new THREE.Group();
+    g.position.z = zShift;
+    this.room.group.add(g);
+    this.group = g;
+    this.zShift = zShift;
+    this.coreMode = true;
+    this.firstCopy = first;
+    this.lastCopy = last;
+  }
+
+  endSegments() {
+    this.group = this.room.group;
+    this.zShift = 0;
+    this.coreMode = false;
   }
 
   addCollider(obj, hx, hy, hz, opts = {}) {
@@ -89,7 +118,7 @@ class RoomBuilder {
   box(x, y, z, w, h, d, mat, { collider = true, walkable = true, parent = null, surface, texScale = 1, blocksCamera = true } = {}) {
     const mesh = new THREE.Mesh(boxGeo(w, h, d, texScale), mat);
     mesh.position.set(x, y, z);
-    (parent || this.room.group).add(mesh);
+    (parent || this.group).add(mesh);
     if (collider) mesh.userData.col = this.addCollider(mesh, w / 2, h / 2, d / 2, { walkable, surface, blocksCamera });
     return mesh;
   }
@@ -97,13 +126,13 @@ class RoomBuilder {
   platform(x, top, z, w, d, { thick = 0.5, red = false, legs = true } = {}) {
     const mesh = platformMesh(w, thick, d, { red });
     mesh.position.set(x, top - thick / 2, z);
-    this.room.group.add(mesh);
+    this.group.add(mesh);
     mesh.userData.col = this.addCollider(mesh, w / 2, thick / 2, d / 2);
     if (legs) {
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         const leg = new THREE.Mesh(cylGeo(0.08, 0.08, top + 3, 6), this.m.rustDark);
         leg.position.set(x + sx * (w / 2 - 0.2), (top - 3) / 2 - thick / 2, z + sz * (d / 2 - 0.2));
-        this.room.group.add(leg);
+        this.group.add(leg);
       }
     }
     return mesh;
@@ -112,13 +141,13 @@ class RoomBuilder {
   lamp(x, y, z, color = 'red') {
     const l = cagedLamp(color);
     l.position.set(x, y, z);
-    this.room.lampPoints.push({ pos: new THREE.Vector3(x, y + 0.6, z + this.room.z0), color: color === 'red' ? new THREE.Color(1, 0.12, 0.05) : new THREE.Color(1, 0.55, 0.15) });
-    this.room.group.add(l);
+    this.room.lampPoints.push({ pos: new THREE.Vector3(x, y + 0.6, z + this.zShift + this.room.z0), color: color === 'red' ? new THREE.Color(1, 0.12, 0.05) : new THREE.Color(1, 0.55, 0.15) });
+    this.group.add(l);
     return l;
   }
 
   anchor(x, y, z, color, intensity, distance = 20) {
-    this.room.lightAnchors.push({ pos: new THREE.Vector3(x, y, z + this.room.z0), color: new THREE.Color(color), intensity, distance });
+    this.room.lightAnchors.push({ pos: new THREE.Vector3(x, y, z + this.zShift + this.room.z0), color: new THREE.Color(color), intensity, distance });
   }
 
   fluoro(x, y, z, len = 2.4, color = 'teal', rotY = 0) {
@@ -131,7 +160,7 @@ class RoomBuilder {
     const tube = new THREE.Mesh(boxGeo(0.22, 0.05, len - 0.15), mat);
     tube.position.y = -0.02;
     g.add(housing, tube);
-    this.room.group.add(g);
+    this.group.add(g);
     return g;
   }
 
@@ -142,12 +171,13 @@ class RoomBuilder {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), [this.m.darkSteel, this.m.darkSteel, this.m.darkSteel, this.m.darkSteel, mat, this.m.darkSteel]);
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotY;
-    this.room.group.add(mesh);
+    this.group.add(mesh);
     return mesh;
   }
 
   /** Grocery shelving standing in the water along a wall. */
   shelf(x, z, len, facing = 1, levels = 4) {
+    if (this.coreMode) return null;
     const m = this.m;
     const depth = 0.8;
     const top = 2.3;
@@ -219,7 +249,7 @@ class RoomBuilder {
   }
 
   pickup(type, amount, x, y, z) {
-    const p = this.game.items.createPickup(type, amount, new THREE.Vector3(x, y, z + this.room.z0), this.room);
+    const p = this.game.items.createPickup(type, amount, new THREE.Vector3(x, y, z + this.zShift + this.room.z0), this.room);
     this.room.pickups.push(p);
   }
 
@@ -228,7 +258,7 @@ class RoomBuilder {
     const m = this.m;
     const g = new THREE.Group();
     g.position.set(x, y, z);
-    this.room.group.add(g);
+    this.group.add(g);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.18, 8, 20), m.rustDark);
     ring.rotation.y = Math.PI / 2;
     g.add(ring);
@@ -242,7 +272,7 @@ class RoomBuilder {
     fall.rotation.y = Math.PI / 2;
     fall.position.set(side * -0.35, -y / 2, 0);
     g.add(fall);
-    const wx = x - side * 0.6, wz = z + this.room.z0;
+    const wx = x - side * 0.6, wz = z + this.zShift + this.room.z0;
     let acc = 0;
     this.room.ambientFx.push((t, dt) => {
       tex.offset.y = -t * 1.6;
@@ -254,50 +284,103 @@ class RoomBuilder {
     });
   }
 
-  /** Common walls, floor, ceiling, entrance/exit walkways, door to the next room and lights. */
-  shell({ mood = 'teal', final = false, first = false, wallMat = null, ceilingMat = null, nextName = '' } = {}) {
+  /** In a segment: the walkways at both ends. Remembers the hall options for hall(). */
+  shell(opts = {}) {
+    if (!this.shellOpts) this.shellOpts = opts;
+    const r = this.room, m = this.m;
+    const Lc = r.coreL;
+    this.platform(0, TOP, -1.75, 6, 3.5);
+    this.platform(0, TOP, -Lc + 1.75, 6, 3.5);
+    for (const s of [-1, 1]) {
+      this.group.add(railing(s * 3, -0.1, s * 3, -2.6, TOP));
+      this.group.add(railing(s * 3, -Lc + 2.6, s * 3, -Lc + 0.1, TOP));
+      if (this.firstCopy) this.box(s * 3.02, TOP + 0.55, -1.35, 0.08, 1.1, 2.5, m.redPaint, { walkable: false }).visible = false;
+      if (this.lastCopy) this.box(s * 3.02, TOP + 0.55, -Lc + 1.35, 0.08, 1.1, 2.5, m.redPaint, { walkable: false }).visible = false;
+      this.lamp(s * 2.75, TOP, -3.25, 'red');
+      this.lamp(s * 2.75, TOP, -Lc + 3.25, 'red');
+    }
+    this.anchor(0, 1.6, -3.0, 0xff3a22, 6, 9);
+    this.anchor(0, 1.6, -Lc + 3.0, 0xff3a22, 6, 9);
+    r.checkpoints.push(new THREE.Vector3(0, TOP, r.z0 + this.zShift - 1.3));
+  }
+
+  /** Field of square blocks to jump across, from local z0 to z1 (z1 < z0). */
+  blockField(z0, z1) {
+    const m = this.m;
+    const rng = this.rng;
+    const sideMats = [m.crateBlue, m.crateGrey, m.cardboard, m.concrete];
+    const block = (x, top, z, size, tag = '', h = top + 3.2) => {
+      const sm = sideMats[Math.floor(rng() * sideMats.length)];
+      const mesh = new THREE.Mesh(boxGeo(size, h, size), [sm, sm, m.platformTop, sm, sm, sm]);
+      mesh.position.set(x, top - h / 2, z);
+      this.group.add(mesh);
+      this.addCollider(mesh, size / 2, h / 2, size / 2, { surface: sm === m.cardboard ? 'plastic' : 'metal', tag });
+      return mesh;
+    };
+    // main route: a random walk of reachable blocks
+    let x = 0, z = z0, top = TOP, prevSize = 3.5;
+    let n = 0;
+    while (true) {
+      const size = 1.2 + rng() * 0.6;
+      const gap = 0.6 + rng() * 0.7;
+      const nz = z - prevSize / 2 - gap - size / 2 - (n === 0 ? 0 : 0);
+      if (nz - size / 2 < z1 + 1.2) break;
+      x = clamp(x + (rng() - 0.5) * 2.4, -3.5, 3.5);
+      const ntop = clamp(top + (rng() - 0.5) * 0.7, 0.35, 1.6);
+      const zc = n === 0 ? z0 - gap - size / 2 : nz;
+      block(x, ntop, zc, size, 'route');
+      z = zc;
+      top = ntop;
+      prevSize = size;
+      n++;
+      // a few optional side blocks around the route
+      if (rng() < 0.55) {
+        const side = x > 0 ? -1 : 1; // away from the wall, never across the next jump
+        const sx = clamp(x + side * (3.4 + rng() * 1.4), -7, 7);
+        block(sx, clamp(ntop - 0.2 - rng() * 0.4, 0.3, 1.6), zc, 0.9 + rng() * 0.5);
+      }
+    }
+    // stepping block that leads onto the next walkway
+    block(clamp(x * 0.5, -2, 2), Math.min(top, 1.1), z1 + 1.1 + 0.6, 1.4, 'route');
+    // scattered tall stacks deeper in the water (scenery you can still climb)
+    for (let k = 0; k < 6; k++) {
+      const zz = z1 + (z0 - z1) * rng();
+      const xx = (rng() < 0.5 ? -1 : 1) * (8 + rng() * 1.2);
+      block(xx, 0.4 + rng() * 2.2, zz, 1 + rng() * 0.8);
+    }
+  }
+
+  /** Walls, floor, ceiling, lights, shelves and the door, for the whole room length. */
+  hall() {
+    const { mood = 'teal', final = false, first = false, wallMat = null, ceilingMat = null, nextName = '' } = this.shellOpts || {};
     const r = this.room, m = this.m;
     const L = r.L, H = r.H;
     const wm = wallMat || m.wall;
-    // flooded floor (no collision: unreachable)
     this.box(0, -3.1, -L / 2 - 0.5, W + 2, 0.2, L + 1, m.floorTile, { collider: false, texScale: 2 });
-    // side walls
     for (const s of [-1, 1]) this.box(s * (W / 2 + 0.5), (H - 3.2) / 2, -L / 2 - 0.5, 1, H + 3.2, L + 1, wm, { walkable: false, texScale: 2 });
-    // ceiling
     this.box(0, H + 0.15, -L / 2 - 0.5, W + 2, 0.3, L + 1, ceilingMat || m.ceiling, { collider: false, texScale: 2 });
     if (first) this.box(0, (H - 3.2) / 2, 0.5, W + 2, H + 3.2, 1, wm, { walkable: false, texScale: 2 });
-    // exit wall with doorway
     const dz = -L - 0.5;
     const dw = final ? 6 : 4, dh = final ? 6 : 3.4;
     const sideW = (W + 2 - dw) / 2;
     for (const s of [-1, 1]) this.box(s * (dw / 2 + sideW / 2), (H - 3.2) / 2, dz, sideW, H + 3.2, 1, wm, { walkable: false, texScale: 2 });
     this.box(0, (TOP + dh + H) / 2, dz, dw, H - TOP - dh, 1, wm, { walkable: false, texScale: 2 });
     this.box(0, (-3.2 + TOP - 0.5) / 2, dz, dw, TOP - 0.5 + 3.2, 1, wm, { walkable: false, texScale: 2 });
-    // entrance + exit walkways
-    this.platform(0, TOP, -1.75, 6, 3.5);
-    this.platform(0, TOP, -L + 1.75, 6, 3.5);
     this.platform(0, TOP, dz, dw, 1.02, { legs: false });
-    for (const s of [-1, 1]) {
-      this.room.group.add(railing(s * 3, -0.1, s * 3, -2.6, TOP));
-      this.room.group.add(railing(s * 3, -L + 2.6, s * 3, -L + 0.1, TOP));
-      // invisible-ish rail colliders so players are not pushed off sideways at the very start
-      this.box(s * 3.02, TOP + 0.55, -1.35, 0.08, 1.1, 2.5, m.redPaint, { walkable: false }).visible = false;
-      this.box(s * 3.02, TOP + 0.55, -L + 1.35, 0.08, 1.1, 2.5, m.redPaint, { walkable: false }).visible = false;
-      this.lamp(s * 2.75, TOP, -3.25, 'red');
-      this.lamp(s * 2.75, TOP, -L + 3.25, 'red');
-    }
-    // lights
     const teal = mood === 'red' ? 0xd8604a : 0x6fe6d8;
     for (let i = 0; i < Math.floor(L / 7); i++) {
       const z = -3 - i * 7;
       this.fluoro(-4.5, H - 0.1, z, 2.4, mood === 'red' ? 'red' : 'teal');
       this.fluoro(4.5, H - 0.1, z - 3.5, 2.4, mood === 'red' ? 'red' : i % 3 === 1 ? 'white' : 'teal');
     }
-    this.anchor(0, 1.6, -3.0, 0xff3a22, 6, 9);
-    this.anchor(-4.5, H - 0.6, -L * 0.36, teal, mood === 'red' ? 24 : 34, 24);
-    this.anchor(4.5, H - 0.6, -L * 0.7, mood === 'red' ? 0x6fe6d8 : teal, mood === 'red' ? 22 : 34, 24);
-    this.anchor(0, 1.6, -L + 3.0, 0xff3a22, 6, 9);
-    // door sign for the next room
+    for (let z = -8; z > -L + 4; z -= 12) {
+      const alt = Math.round(-z / 12) % 2 === 0;
+      this.anchor(alt ? -4.5 : 4.5, H - 0.6, z, alt ? teal : (mood === 'red' ? 0x6fe6d8 : teal), mood === 'red' ? 24 : 34, 24);
+    }
+    // grocery shelving along both walls for the whole length
+    for (let z = -6; z > -L + 6; z -= 14) {
+      for (const s of [-1, 1]) this.shelf(s * 10.1, z - 5.5, 11, -s, 4);
+    }
     if (!final && nextName) this.sign(nextName.toUpperCase(), 0, TOP + dh + 0.55, dz + 0.53, 4, 0.7, { fg: '#e8e1d2', emissive: 0.35 });
   }
 }
@@ -315,7 +398,7 @@ const segsLid = (closed, warn) => [
 export const ROOM_DEFS = [
   {
     name: 'Frozen Aisle',
-    instruction: 'Cross on the freezer lids. Only shut lids hold you.',
+    instruction: 'Hop across the freezers and crates. Stay out of the water.',
     L: 30,
     build(rb, e) {
       const m = rb.m;
@@ -329,11 +412,8 @@ export const ROOM_DEFS = [
         rb.box(x, cy, z - bd / 2 + t / 2, bw, wallH, t, m.enamelPlain);
         rb.box(x - bw / 2 + t / 2, cy, z, t, wallH, bd - 2 * t, m.enamelPlain);
         rb.box(x + bw / 2 - t / 2, cy, z, t, wallH, bd - 2 * t, m.enamelPlain);
-        const lidMesh = new THREE.Mesh(boxGeo(bw, 0.1, bd), [m.steel, m.steel, m.frostGlass, m.steel, m.steel, m.steel]);
-        new HingedPanel(rb, {
-          x, y: top + 0.1, z: z - bd / 2, w: bw, len: bd, thick: 0.1, dir: 1, mesh: lidMesh, kind: 'lid',
-          segs: segsLid(e ? 3.4 : 2.6, e ? 0.8 : 0.5), phase: -i * 1.15, surface: 'plastic',
-        });
+        // lids stay shut in this first room: a steady place to learn jumping
+        rb.box(x, top + 0.05, z, bw, 0.1, bd, [m.steel, m.steel, m.frostGlass, m.steel, m.steel, m.steel], { surface: 'plastic' });
       });
       for (const s of [-1, 1]) {
         rb.shelf(s * 10.1, -8, 9, -s);
@@ -354,7 +434,7 @@ export const ROOM_DEFS = [
       const ferry = (zA, zB, zGate, phase) => {
         for (const s of [-1, 1]) rb.box(s * 0.7, 0.05, (zA + zB) / 2, 0.12, 0.1, Math.abs(zB - zA) + 2, m.steel, { collider: false });
         const g = new THREE.Group();
-        rb.room.group.add(g);
+        rb.group.add(g);
         const pallet = new THREE.Mesh(boxGeo(2, 0.3, 2), [m.cardboard, m.cardboard, m.platformTop, m.cardboard, m.cardboard, m.cardboard]);
         pallet.position.y = 0.4;
         g.add(pallet);
@@ -376,10 +456,10 @@ export const ROOM_DEFS = [
           { name: 'closing', d: 0.5, a: 0, b: 1 }, { name: 'closed', d: closedD, a: 1, b: 1 },
           { name: 'opening', d: 0.5, a: 1, b: 0 }, { name: 'open2', d: 16 - 9.9 - 0.8 - 1 - closedD, a: 0, b: 0 },
         ];
-        const gl = warnLamp(rb.room.group, 0, 4.35, zGate + 0.2);
+        const gl = warnLamp(rb.group, 0, 4.35, zGate + 0.2);
         for (const s of [-1, 1]) {
           const leaf = new THREE.Group();
-          rb.room.group.add(leaf);
+          rb.group.add(leaf);
           const pane = new THREE.Mesh(boxGeo(1.15, 3.05, 0.15), [m.steel, m.steel, m.steel, m.steel, m.frostGlass, m.frostGlass]);
           pane.position.y = 0.85 + 3.05 / 2;
           leaf.add(pane);
@@ -486,7 +566,7 @@ export const ROOM_DEFS = [
         rb.box(x, 7.5, z, 0.05, 5, 0.05, m.steel, { collider: false });
         const hook = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.06, 6, 12, Math.PI * 1.4), m.rust);
         hook.position.set(x, 4.8, z);
-        rb.room.group.add(hook);
+        rb.group.add(hook);
       }
     },
   },
@@ -507,7 +587,7 @@ export const ROOM_DEFS = [
       const zs = [-5.7, -9.1, -12.5, -15.9, -19.3, -22.7];
       zs.forEach((z, i) => {
         const g = new THREE.Group();
-        rb.room.group.add(g);
+        rb.group.add(g);
         const shelfMesh = platformMesh(1.8, 0.18, 2.4);
         shelfMesh.position.y = 0.7 - 0.09;
         g.add(shelfMesh);
@@ -576,12 +656,12 @@ export const ROOM_DEFS = [
           // housing on the -x side
           rb.box(ln.x - 1.75, 1.3, bz, 1.2, 2.6, 0.6, m.counterDark, { walkable: false });
           const g = new THREE.Group();
-          rb.room.group.add(g);
+          rb.group.add(g);
           const pane = new THREE.Mesh(boxGeo(1.5, 1.45, 0.25), [m.hazard, m.hazard, m.hazard, m.hazard, m.redPaint, m.redPaint]);
           pane.position.y = 1.0 + 1.45 / 2;
           g.add(pane);
           rb.addCollider(pane, 0.75, 0.725, 0.125, { dynamic: true, walkable: false });
-          const lamp = warnLamp(rb.room.group, ln.x - 1.75, 2.7, bz);
+          const lamp = warnLamp(rb.group, ln.x - 1.75, 2.7, bz);
           new Mover(rb, {
             obj: g, from: new THREE.Vector3(ln.x - 1.75, 0, bz), to: new THREE.Vector3(ln.x + 0.25, 0, bz), phase: ph,
             sound: 'barrier', lamp, warnOn: ['sweep', 'blocked'],
@@ -610,13 +690,13 @@ export const ROOM_DEFS = [
       rb.shell({ nextName: 'Final Dispatch', mood: 'red' });
       const lift = (z, topY, botY, startTop, size = 2.2) => {
         const g = new THREE.Group();
-        rb.room.group.add(g);
+        rb.group.add(g);
         const plat = platformMesh(2.2, 0.3, size);
         plat.position.y = -0.15;
         g.add(plat);
         rb.addCollider(plat, 1.1, 0.15, size / 2, { dynamic: true });
         const column = new THREE.Mesh(boxGeo(0.7, 1, 0.7), m.yellowPaint);
-        rb.room.group.add(column);
+        rb.group.add(column);
         const lamp = warnLamp(g, 0.95, 0.08, 0.95);
         const segs = startTop
           // 9.2 s cycle = exactly 2 swing periods, so lift and tray stay in sync
@@ -635,8 +715,8 @@ export const ROOM_DEFS = [
       new Swing(rb, { x: 0, z: -11.5, pivotY: 12.2, R: 8.2, ampDeg: 23, period: 4.6, phase: 0, w: 2.4, d: 2.2, axis: 'z' });
       // high ledge on pillars
       rb.platform(0, 4.0, -17.0, 3, 2);
-      rb.room.group.add(railing(-1.5, -16.1, -1.5, -17.9, 4.0));
-      rb.room.group.add(railing(1.5, -16.1, 1.5, -17.9, 4.0));
+      rb.group.add(railing(-1.5, -16.1, -1.5, -17.9, 4.0));
+      rb.group.add(railing(1.5, -16.1, 1.5, -17.9, 4.0));
       rb.pickup('flare', 1, 0.8, 4.0, -17.0);
       new Swing(rb, { x: 0, z: -22.4, pivotY: 12.2, R: 8.2, ampDeg: 21.5, period: 4.6, phase: Math.PI, w: 2.4, d: 2.4, axis: 'z' });
       lift(-28.15, 4.1, TOP, true, 2.8);
@@ -677,14 +757,17 @@ export const ROOM_DEFS = [
       });
       for (const z of [-8.5, -14.3, -20.1, -25.9]) rb.platform(0, TOP, z, 2.6, 1.4);
       // the great exit
+      if (rb.lastCopy) {
       rb.sign('EXIT', 0, 8.0, -34.47, 5, 1.4, { icon: 'arrowUp', fg: '#c9fff6', bg: '#062624', border: '#7ff5e6', glow: '#7ff5e6', emissive: 1.2 });
       const glowMat = new THREE.MeshBasicMaterial({ color: 0xaef7ee });
       const glowWall = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), glowMat);
       glowWall.position.set(0, TOP + 3, -36.4);
-      rb.room.group.add(glowWall);
+      rb.group.add(glowWall);
       rb.platform(0, TOP, -35.6, 6, 1.6, { legs: false });
+      for (const s of [-1, 1]) rb.box(s * 3.2, TOP + 3, -35.0, 0.4, 6, 0.4, m.yellowPaint, { walkable: false });
+      rb.anchor(0, 3.5, -33.5, 0x9ff8ec, 45, 20);
+      }
       for (const s of [-1, 1]) {
-        rb.box(s * 3.2, TOP + 3, -35.0, 0.4, 6, 0.4, m.yellowPaint, { walkable: false });
         rb.outlet(s * 10.6, 3.2, -22, s);
         rb.outlet(s * 10.6, 3.6, -9, s);
       }
@@ -694,10 +777,9 @@ export const ROOM_DEFS = [
         const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 2.4, 13, 12, 1, true), beamMat);
         beam.position.set(x, 7, z);
         beam.rotation.z = 0.1;
-        rb.room.group.add(beam);
+        rb.group.add(beam);
       }
       rb.fluoro(0, 13.8, -18, 6, 'white', Math.PI / 2);
-      rb.anchor(0, 3.5, -33.5, 0x9ff8ec, 45, 20);
       // hanging hook
       rb.box(7, 10.5, -6, 0.06, 7, 0.06, m.steel, { collider: false });
       rb.box(7, 6.8, -6, 0.5, 0.5, 0.4, m.rust, { collider: false });
@@ -712,11 +794,18 @@ export function buildFacility(game) {
   ROOM_DEFS.forEach((def, i) => {
     const room = new Room(game, i, def, z0);
     const rb = new RoomBuilder(game, room);
-    def.build(rb, easy);
+    for (let k = 0; k < room.copies; k++) {
+      const zs = -k * room.segStride;
+      rb.beginSegment(zs, k === 0, k === room.copies - 1);
+      def.build(rb, easy);
+      if (k < room.copies - 1) rb.blockField(-room.coreL, -room.segStride);
+    }
+    rb.endSegments();
+    rb.hall();
     rb.finalizeDecor();
     room.reset();
     rooms.push(room);
-    z0 -= def.L + 1;
+    z0 -= room.L + 1;
   });
   return { rooms, totalLength: -z0 };
 }

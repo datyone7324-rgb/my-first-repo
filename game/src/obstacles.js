@@ -53,7 +53,7 @@ export class HingedPanel extends Obstacle {
     const m = getMaterials();
     this.pivot = new THREE.Group();
     this.pivot.position.set(o.x, o.y, o.z);
-    rb.room.group.add(this.pivot);
+    rb.group.add(this.pivot);
     const panel = o.mesh || platformMesh(o.w, o.thick, o.len, { red: o.red });
     panel.position.set(0, -o.thick / 2, (o.dir * o.len) / 2);
     this.pivot.add(panel);
@@ -140,7 +140,7 @@ export class Conveyor extends Obstacle {
     const g = new THREE.Group();
     g.position.set(o.x, 0, o.z);
     if (o.rotY) g.rotation.y = o.rotY;
-    rb.room.group.add(g);
+    rb.group.add(g);
     // counter body (from below water up to belt)
     const bodyH = o.top + 1.2;
     const body = new THREE.Mesh(boxGeo(o.w + 0.3, bodyH - 0.06, o.len + 0.2), m.counter);
@@ -201,7 +201,7 @@ export class SinkingTray extends Obstacle {
     this.base = o.top;
     this.g = new THREE.Group();
     this.g.position.set(o.x, o.top, o.z);
-    rb.room.group.add(this.g);
+    rb.group.add(this.g);
     const h = 0.42;
     const tray = new THREE.Mesh(boxGeo(o.w, h, o.d), [m.crateBlue, m.crateBlue, m.platformTop, m.crateBlue, m.crateBlue, m.crateBlue]);
     tray.position.y = -h / 2;
@@ -267,11 +267,11 @@ export class Carousel extends Obstacle {
     this.o = o;
     const g = (this.g = new THREE.Group());
     g.position.set(o.x, o.top, o.z);
-    rb.room.group.add(g);
+    rb.group.add(g);
     // central column (static)
     const col = new THREE.Mesh(cylGeo(0.55, 0.7, o.top + 3, 16), m.redPaint);
     col.position.set(o.x, (o.top - 3) / 2 - 0.25, o.z);
-    rb.room.group.add(col);
+    rb.group.add(col);
     // hub (two crossed squares approximate a disc)
     const hubR = o.hubR || 1.5;
     const hubVis = new THREE.Mesh(cylGeo(hubR, hubR, 0.3, 28), [m.platformTopRed, m.platformTopRed, m.hazard]);
@@ -331,7 +331,7 @@ export class Swing extends Obstacle {
     super(rb.room);
     const m = getMaterials();
     this.o = o;
-    const room = rb.room;
+    const room = { group: rb.group };
     // pivot beam
     const beam = new THREE.Mesh(boxGeo(o.axis === 'x' ? 0.3 : o.w + 1.2, 0.3, o.axis === 'x' ? o.d + 1.2 : 0.3), m.rustDark);
     beam.position.set(o.x, o.pivotY + 0.15, o.z);
@@ -384,7 +384,7 @@ export class WeighStation extends Obstacle {
     super(rb.room);
     const m = getMaterials();
     this.o = o;
-    const room = rb.room;
+    const room = { group: rb.group };
     const post = new THREE.Mesh(cylGeo(0.22, 0.3, o.top + 3, 10), m.steel);
     post.position.set(o.x, (o.top - 3) / 2 - 0.2, o.z);
     room.group.add(post);
@@ -448,7 +448,8 @@ export class MemoryGrid extends Obstacle {
     const m = getMaterials();
     this.o = o;
     this.tiles = [];
-    const room = rb.room;
+    this.parent = rb.group;
+    const room = { group: rb.group };
     for (let r = 0; r < o.rows; r++) {
       for (let c = 0; c < o.cols; c++) {
         const g = new THREE.Group();
@@ -514,7 +515,7 @@ export class MemoryGrid extends Obstacle {
   playerOnPlate() {
     const pl = this.game.player;
     const local = _v.copy(pl.pos);
-    this.room.group.worldToLocal(local);
+    this.parent.worldToLocal(local);
     const p = this.o.plate;
     return pl.grounded && Math.abs(local.x - p.x) < p.w / 2 + 0.1 && Math.abs(local.z - p.z) < p.d / 2 + 0.1 && Math.abs(local.y - p.y) < 0.3;
   }
@@ -532,7 +533,7 @@ export class MemoryGrid extends Obstacle {
       }
       this.state = 'preview';
       this.timer = 0;
-      g.audio.beep(this.plateCenter.clone().applyMatrix4(this.room.group.matrixWorld), 520, 0.2, 0.2);
+      g.audio.beep(this.plateCenter.clone().applyMatrix4(this.parent.matrixWorld), 520, 0.2, 0.2);
     }
     if (this.state === 'preview') {
       const idx = Math.floor(this.timer / previewStep);

@@ -10,6 +10,7 @@ node qa/serve.mjs dist 8123 &
 node qa/routes.cjs normal   # multi-jump routes: swings, lifts, ferry, racks
 node qa/hops.cjs normal     # hop routes for the other rooms
 node qa/ai.cjs              # creature hearing / distraction / flare / attack
+node qa/field.cjs           # block fields between course copies, all 12 rooms
 ```
 
 ## Acceptance criteria
@@ -38,7 +39,7 @@ node qa/ai.cjs              # creature hearing / distraction / flare / attack
 
 | Room | Normal | Easy | Note |
 |---|---|---|---|
-| 1 Frozen Aisle | 11/11 | 11/11 | |
+| 1 Frozen Aisle | 11/11 | 11/11 | Static lids |
 | 2 Cold Storage | 16/32 | 16/32 | Intended: the door shuts on every other trip |
 | 3 Express Lanes | 1/1 | 1/1 | |
 | 4 Returns Bay | 1/1 | 1/1 | |
@@ -50,6 +51,10 @@ node qa/ai.cjs              # creature hearing / distraction / flare / attack
 | 10 Jammed Checkouts | 3/4 | 3/4 | Failure = the belt carried the bot back to the entrance (safe) |
 | 11 Lift Transfer | 5/5 | 5/5 | Lift cycle locked to 2 swing periods |
 | 12 Final Dispatch | 3/3 | 3/3 | |
+
+## Block fields (field.cjs)
+
+All 12 rooms: the bot crosses the block field to the next copy's walkway and reaches the mid-room checkpoint.
 
 ## Not verified / out of scope
 
