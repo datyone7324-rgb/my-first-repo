@@ -1,0 +1,1138 @@
+<title>Don't Cast a Shadow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Be+Vietnam+Pro:wght@400;500;700&display=swap">
+<style>
+/* Layout: full-screen canvas game; HUD floats over it; menus are centered cards. Single dark look by design. */
+:root {
+  --ink: #0a0d0f;
+  --ink-raised: #151b1d;
+  --brass: #c8a26a;
+  --text: #eee6d6;
+  --muted: #9c978c;
+  --lamp: #ffce80;
+  --danger: #ff4e3c;
+  --safe: #7abeb2;
+  --success: #86d698;
+  --warning: #ffaa48;
+  --font-display: "Oswald", "Arial Narrow", Impact, sans-serif;
+  --font-body: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --radius: 10px;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ink); color: var(--text); font-family: var(--font-body); font-size: 15px; overflow: hidden; }
+#game { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+canvas { display: block; width: 100%; height: 100%; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+
+.card { background: color-mix(in srgb, var(--ink) 86%, transparent); border: 1px solid color-mix(in srgb, var(--brass) 45%, transparent); border-radius: var(--radius); }
+
+/* HUD */
+.hud-top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: min(460px, calc(100% - 32px)); }
+.room-card { padding: 8px 16px; text-align: center; }
+.room-label { font-family: var(--font-display); font-weight: 500; font-size: 17px; letter-spacing: 0.04em; color: var(--lamp); }
+.objective { font-size: 14px; margin-top: 2px; text-wrap: balance; }
+.stealth { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 999px; font-family: var(--font-display); font-weight: 500; font-size: 15px; letter-spacing: 0.03em; color: var(--safe); transition: background-color .15s, border-color .15s; }
+.stealth svg { width: 24px; height: 14px; }
+.stealth.exposed { color: var(--danger); border-color: var(--danger); background: color-mix(in srgb, #3a0806 88%, transparent); }
+.stealth.exposed .lid { display: none; }
+.stealth:not(.exposed) .open { display: none; }
+
+.hud-right { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.hud-left { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: max(16px, env(safe-area-inset-left, 0px)); display: flex; gap: 8px; }
+.pill { display: flex; align-items: center; gap: 8px; padding: 7px 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pill svg { width: 18px; height: 18px; flex: none; }
+.lives { display: flex; gap: 4px; }
+.lives svg { width: 18px; height: 18px; }
+.lives .lost { opacity: .22; }
+.items { display: flex; gap: 6px; }
+.icon-btn { pointer-events: auto; cursor: pointer; padding: 8px 12px; background: var(--ink-raised); }
+
+.flood { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 136px); left: 50%; transform: translateX(-50%); width: min(320px, calc(100% - 32px)); padding: 8px 12px; text-align: center; font-family: var(--font-display); color: var(--warning); pointer-events: none; }
+.flood .bar { height: 6px; border-radius: 3px; background: var(--ink-raised); margin-top: 6px; overflow: hidden; }
+.flood .fill { height: 100%; background: var(--warning); width: 100%; }
+
+.prompt { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--prompt-y, 24px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 14px; pointer-events: none; }
+.prompt kbd { font-family: var(--font-display); font-weight: 700; min-width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; background: var(--lamp); color: var(--ink); position: relative; }
+.prompt kbd::after { content: ""; position: absolute; inset: -4px; border-radius: 9px; background: conic-gradient(var(--lamp) calc(var(--p, 0) * 1turn), transparent 0); -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); }
+
+#game.touch-ui { --prompt-y: 196px; --toast-y: 248px; }
+.toasts { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--toast-y, 80px)); transform: translateX(-50%); width: min(460px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.toast { display: flex; gap: 10px; padding: 9px 12px; font-size: 14px; animation: toast-in .2s ease-out; }
+.toast::before { content: ""; width: 4px; border-radius: 2px; background: var(--accent, var(--brass)); flex: none; }
+.toast.out { opacity: 0; transition: opacity .35s; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+
+#danger { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(150, 0, 0, .75) 100%); }
+#flashfx { position: absolute; inset: 0; pointer-events: none; background: #f4f6ff; opacity: 0; }
+
+/* Touch controls */
+.touch { position: absolute; inset: auto 0 0 0; height: 46%; pointer-events: none; }
+.stick { position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); width: 132px; height: 132px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--brass) 45%, transparent); background: color-mix(in srgb, var(--ink) 55%, transparent); pointer-events: auto; }
+.stick .knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: color-mix(in srgb, var(--text) 30%, transparent); }
+.buttons { position: absolute; right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); display: grid; grid-template-columns: repeat(2, 64px); gap: 12px; pointer-events: auto; }
+.buttons button { width: 64px; height: 64px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--brass) 45%, transparent); background: color-mix(in srgb, var(--ink) 70%, transparent); font-family: var(--font-display); font-size: 14px; letter-spacing: .03em; }
+.buttons .jump { grid-column: 2; grid-row: 1 / span 2; height: 140px; border-radius: 32px; background: color-mix(in srgb, var(--lamp) 22%, var(--ink)); }
+
+/* Screens */
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding-block: calc(env(safe-area-inset-top, 0px) + 24px) calc(env(safe-area-inset-bottom, 0px) + 24px); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: radial-gradient(ellipse at 50% 40%, rgba(10, 13, 15, .55), rgba(10, 13, 15, .92)); }
+.panel { width: min(680px, 100%); margin: auto 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+.title { font-family: var(--font-display); font-weight: 700; font-size: clamp(34px, 7vw, 56px); line-height: 1; letter-spacing: .02em; color: var(--lamp); text-wrap: balance; }
+.subtitle { font-family: var(--font-display); font-weight: 500; font-size: 20px; color: var(--text); margin-top: 6px; }
+.lede { color: var(--text); max-width: 52ch; line-height: 1.55; }
+.diffs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.diff { cursor: pointer; text-align: left; padding: 14px; border-radius: var(--radius); background: var(--ink-raised); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); display: flex; flex-direction: column; gap: 4px; }
+.diff:hover:not(:disabled) { background: color-mix(in srgb, var(--c) 14%, var(--ink-raised)); }
+.diff:disabled { cursor: not-allowed; opacity: .55; }
+.diff .name { font-family: var(--font-display); font-weight: 700; font-size: 22px; color: var(--c); }
+.diff .meta { color: var(--muted); font-size: 13px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.btn { cursor: pointer; padding: 10px 16px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--brass) 55%, transparent); background: var(--ink-raised); font-weight: 700; }
+.btn.primary { background: var(--lamp); color: var(--ink); border-color: var(--lamp); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 6px 12px; align-items: baseline; font-size: 13px; color: var(--muted); }
+.keys kbd { font-family: var(--font-display); color: var(--text); background: var(--ink-raised); border: 1px solid #2a3234; border-radius: 5px; padding: 1px 7px; white-space: nowrap; }
+.note { font-size: 13px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { padding: 12px; border-radius: var(--radius); background: var(--ink-raised); }
+.stat b { display: block; font-family: var(--font-display); font-size: 26px; color: var(--lamp); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 13px; }
+
+#scare { position: absolute; inset: 0; background: #000; }
+#scare i { position: absolute; border-radius: 50%; background: #e6ebc8; transform: translate(-50%, -50%) scale(.3); animation: eye .35s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+#scare i::after { content: ""; position: absolute; inset: 32%; border-radius: 50%; background: #000; }
+@keyframes eye { to { transform: translate(-50%, -50%) scale(1.5); } }
+
+@media (max-width: 560px) {
+  .diffs, .stats { grid-template-columns: 1fr; }
+  .keys { grid-template-columns: auto 1fr; }
+  .panel { padding: 20px; }
+  .hud-top { top: calc(env(safe-area-inset-top, 0px) + 60px); }
+  .flood { top: calc(env(safe-area-inset-top, 0px) + 186px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast, #scare i { animation: none; }
+  #scare i { transform: translate(-50%, -50%) scale(1.2); }
+}
+</style>
+
+<div id="game">
+  <canvas id="view" aria-label="Màn hình trò chơi"></canvas>
+  <div id="danger"></div>
+  <div id="flashfx"></div>
+
+  <div class="hud-top" id="hud-top" hidden>
+    <div class="card room-card">
+      <div class="room-label" id="room-label">Phòng 1/4 · Khoang hàng</div>
+      <div class="objective" id="objective"></div>
+    </div>
+    <div class="card stealth" id="stealth">
+      <svg viewBox="0 0 24 14" aria-hidden="true">
+        <rect class="lid" x="1" y="6" width="22" height="2" rx="1" fill="currentColor"/>
+        <g class="open"><ellipse cx="12" cy="7" rx="10.5" ry="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7" r="2.6" fill="currentColor"/></g>
+      </svg>
+      <span id="stealth-text">Ẩn trong bóng tối</span>
+    </div>
+  </div>
+
+  <div class="hud-left" id="hud-left" hidden>
+    <button class="card icon-btn" id="pause-btn" aria-label="Tạm dừng">II</button>
+    <button class="card icon-btn" id="mute-btn" aria-label="Tắt tiếng">Âm thanh: bật</button>
+  </div>
+
+  <div class="hud-right" id="hud-right" hidden>
+    <div class="card pill lives" id="lives" aria-label="Số mạng"></div>
+    <div class="items">
+      <div class="card pill" title="Mảnh gỗ: ném xuống chỗ sáng để dụ quái">
+        <svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="7" width="14" height="4" rx="1" fill="#8a6440" transform="rotate(-20 9 9)"/></svg>
+        <span id="wood-count">0</span>
+      </div>
+      <div class="card pill" title="Bóng đèn magie: làm quái lóa mắt">
+        <svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="8" r="5" fill="#f0f0dc"/><rect x="7" y="12" width="4" height="4" rx="1" fill="#9c978c"/></svg>
+        <span id="flash-count">0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card flood" id="flood" hidden>Nước đang dâng · <span id="flood-time">30</span> giây<div class="bar"><div class="fill" id="flood-fill"></div></div></div>
+  <div class="card prompt" id="prompt" hidden><kbd id="prompt-key">E</kbd><span id="prompt-text"></span></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <div class="touch" id="touch" hidden>
+    <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+    <div class="buttons">
+      <button id="t-use">Dùng</button>
+      <button class="jump" id="t-jump">Nhảy</button>
+      <button id="t-throw">Ném</button>
+    </div>
+  </div>
+
+  <section class="screen" id="menu">
+    <div class="card panel">
+      <div>
+        <div class="title">DON'T CAST A SHADOW</div>
+        <div class="subtitle">Đừng Để Lộ Bóng</div>
+      </div>
+      <p class="lede">Con tàu chìm ngập nửa nước. Dưới nước có một sinh vật chỉ nhìn lên trên. Nếu bạn đứng dưới đèn và bóng của bạn rơi xuống mặt nước, nó sẽ thấy bạn. Đứng trên thùng hàng thì bóng rơi lên thùng, bạn an toàn. Đi qua 4 khoang và mở 2 van để thoát lên boong.</p>
+      <div class="diffs" id="diffs"></div>
+      <div class="keys" id="keys">
+        <kbd>W A S D</kbd><span>Di chuyển (hoặc phím mũi tên)</span>
+        <kbd>Space</kbd><span>Nhảy qua khe nước, hoặc leo lên khi đang dưới nước</span>
+        <kbd>E</kbd><span>Nhặt gỗ, kéo cầu dao, giữ để mở van</span>
+        <kbd>F</kbd><span>Ném mảnh gỗ ra trước mặt làm mồi nhử</span>
+        <kbd>Q</kbd><span>Bóng đèn magie: quái gần bạn bị lóa 5 giây</span>
+        <kbd>P</kbd><span>Tạm dừng</span>
+      </div>
+      <div class="row">
+        <div class="card pill"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="#ffce80" stroke="#96703a" stroke-width="2"/></svg><span id="menu-coins">0</span>&nbsp;xu</div>
+        <button class="btn" id="buy-flash">Mua bóng đèn magie · 200 xu</button>
+      </div>
+      <p class="note">Bản web chơi một người, có 3 mạng. Bản Roblox chơi nhóm 4 người và cứu nhau bằng dây kéo.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="pause" hidden>
+    <div class="card panel">
+      <div class="title">Tạm dừng</div>
+      <div class="row">
+        <button class="btn primary" id="resume">Chơi tiếp</button>
+        <button class="btn" id="quit">Về màn hình chính</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="end" hidden>
+    <div class="card panel">
+      <div class="title" id="end-title">Bạn đã thoát lên boong</div>
+      <p class="lede" id="end-text"></p>
+      <div class="stats" id="end-stats"></div>
+      <div class="row">
+        <button class="btn primary" id="again">Chơi lại</button>
+        <button class="btn" id="to-menu">Về màn hình chính</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="scare" hidden></div>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// Cân bằng game (đơn vị: stud, giống bản Roblox)
+// ---------------------------------------------------------------------------
+const ROOM = { W: 40, L: 90, DOCK: 10 };
+const PLAYER = { r: 0.8, speed: 12, waterSpeed: 5.5, jumpTime: 0.5 };
+const MON = { lurk: 4, lunge: 24, lungeRange: 7, grab: 2.2, reach: 4.5, touch: 2.6, search: 3, forget: 6, cooldown: 5, stun: 5 };
+const DIFFS = {
+  easy:   { name: "Dễ",     monsters: 1, hunt: 10, reward: 40,  need: 0, color: "#60b078" },
+  normal: { name: "Thường", monsters: 2, hunt: 13, reward: 100, need: 0, color: "#d6aa48" },
+  hard:   { name: "Khó",    monsters: 3, hunt: 16, reward: 220, need: 2, color: "#c84840" },
+};
+const FLOOD_TIME = 30, BREAKER_TIME = 8, VALVE_HOLD = 2, DECOY_TIME = 8, FLASH_RADIUS = 12;
+const ROOM_INFO = [
+  { name: "Khoang hàng", objective: "Nhảy qua các thùng hàng. Tránh khe nước dưới đèn." },
+  { name: "Hành lang đèn lắc", objective: "Chờ luồng sáng lắc qua rồi mới nhảy." },
+  { name: "Phòng cầu dao", objective: "Đứng cạnh cầu dao, bấm E để tắt một nhóm đèn trong 8 giây." },
+  { name: "Buồng máy", objective: "Tìm và giữ E để mở van xả nước (0/2)." },
+];
+
+// ---------------------------------------------------------------------------
+// Lưu tiến độ trong trình duyệt
+// ---------------------------------------------------------------------------
+const SAVE_KEY = "dcas-web-v1";
+let save = { coins: 0, normalWins: 0, flashes: 1, best: {} };
+try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || "{}")); } catch (e) {}
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+// ---------------------------------------------------------------------------
+// Tiện ích
+// ---------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+const rectAt = (cx, cz, w, d) => ({ x1: cx - w / 2, x2: cx + w / 2, z1: cz - d / 2, z2: cz + d / 2 });
+const inRect = (r, x, z, pad = 0) => x >= r.x1 - pad && x <= r.x2 + pad && z >= r.z1 - pad && z <= r.z2 + pad;
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let rand = mulberry32(Date.now());
+const rnd = (a, b) => a + rand() * (b - a);
+const rint = (a, b) => Math.floor(rnd(a, b + 1));
+const lerpAngle = (a, b, t) => a + ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * t;
+
+// Đoạn thẳng a→b có cắt hình chữ nhật r không (Liang–Barsky).
+function segHitsRect(ax, az, bx, bz, r) {
+  let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+  const p = [-dx, dx, -dz, dz], q = [ax - r.x1, r.x2 - ax, az - r.z1, r.z2 - az];
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) { if (q[i] < 0) return false; continue; }
+    const t = q[i] / p[i];
+    if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+    else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Dựng map ngẫu nhiên (cùng thuật toán với bản Roblox)
+// ---------------------------------------------------------------------------
+function pathGrid(cols, rows, extra) {
+  const grid = []; let col = rint(1, cols);
+  for (let row = 1; row <= rows; row++) {
+    grid[row] = {}; grid[row][col] = "path";
+    if (row < rows && rand() < 0.5) { const next = clamp(col + (rand() < 0.5 ? -1 : 1), 1, cols); grid[row][next] = "path"; col = next; }
+    for (let c = 1; c <= cols; c++) if (!grid[row][c] && rand() < extra) grid[row][c] = "extra";
+  }
+  return grid;
+}
+const rowZ = (z0, rows, row) => z0 + ROOM.DOCK + (ROOM.L - 2 * ROOM.DOCK) * (row - 0.5) / rows;
+const colX = (cols, col) => -ROOM.W / 2 + ROOM.W * (col - 0.5) / cols;
+
+function layout(room, grid, cols, rows, w, d, jitter, kind, colors) {
+  const placed = [];
+  for (let row = 1; row <= rows; row++) for (let col = 1; col <= cols; col++) {
+    const k = grid[row] && grid[row][col]; if (!k) continue;
+    const x = colX(cols, col) + rnd(-jitter, jitter), z = rowZ(room.z0, rows, row) + rnd(-jitter, jitter);
+    const p = Object.assign(rectAt(x, z, w, d), { kind, gridKind: k, row, col, color: colors[rint(0, colors.length - 1)] });
+    room.platforms.push(p); placed.push(p);
+  }
+  return placed;
+}
+
+function lamp(room, x, z, r, opts = {}) {
+  const l = Object.assign({ baseX: x, x, z, r, color: [255, 206, 140], on: true, group: null, swing: null, alarm: false }, opts);
+  room.lamps.push(l); return l;
+}
+
+function makeRoom(i) {
+  const z0 = i * ROOM.L;
+  const room = {
+    i, z0, name: ROOM_INFO[i].name, objective: ROOM_INFO[i].objective,
+    platforms: [], stacks: [], solids: [], lamps: [], levers: [], valves: [], piles: [], monsters: [],
+    water: { x1: -ROOM.W / 2, x2: ROOM.W / 2, z1: z0 + ROOM.DOCK, z2: z0 + ROOM.L - ROOM.DOCK },
+    groups: null, alarmUntil: 0, opened: 0, flood: null, hatch: null,
+  };
+  room.platforms.push(Object.assign({ x1: -20, x2: 20, z1: z0, z2: z0 + ROOM.DOCK }, { kind: "dock", startDock: true }));
+  room.platforms.push(Object.assign({ x1: -20, x2: 20, z1: z0 + ROOM.L - ROOM.DOCK, z2: z0 + ROOM.L }, { kind: "dock", endDock: true }));
+  // Vách cuối phòng có cửa.
+  const wallZ = z0 + ROOM.L;
+  const door = i === 3 ? [3, 9] : [-5, 5];
+  room.solids.push({ x1: -20, x2: door[0], z1: wallZ - 0.5, z2: wallZ + 0.5 }, { x1: door[1], x2: 20, z1: wallZ - 0.5, z2: wallZ + 0.5 });
+  const CRATES = ["#6e5034", "#5c4430", "#7a5c3a", "#4c5040"];
+  const PLATES = ["#4e4a44", "#423f3b"];
+
+  if (i === 0) {
+    const crates = layout(room, pathGrid(5, 8, 0.3), 5, 8, 5, 5, 0.6, "crate", CRATES);
+    const extras = crates.filter((c) => c.gridKind === "extra");
+    for (let n = 0; n < 3 && extras.length; n++) {
+      const c = extras.splice(rint(0, extras.length - 1), 1)[0];
+      const s = { x1: c.x1 + 0.2, x2: c.x2 - 0.2, z1: c.z1 + 0.2, z2: c.z2 - 0.2 };
+      room.stacks.push(s); room.solids.push(s);
+    }
+    for (let n = 1; n <= 5; n++) lamp(room, rnd(-12, 12), rowZ(z0, 5, n) + rnd(-3, 3), 11);
+    room.piles.push({ x: -15, z: z0 + 5 });
+  } else if (i === 1) {
+    layout(room, pathGrid(3, 10, 0.35), 3, 10, 9, 3.5, 0.4, "plank", ["#5e4632", "#4e3c2c"]);
+    for (let n = 1; n <= 4; n++) lamp(room, 0, rowZ(z0, 4, n), 9, { swing: { amp: rnd(11, 15), period: rnd(3.5, 5.5), phase: rnd(0, Math.PI * 2) } });
+    room.piles.push({ x: -15, z: z0 + 5 });
+  } else if (i === 2) {
+    const grid = pathGrid(3, 9, 0.25); grid[5] = {};
+    layout(room, grid, 3, 9, 8, 4, 0.4, "plate", PLATES);
+    const islandZ = rowZ(z0, 9, 5);
+    room.platforms.push(Object.assign(rectAt(0, islandZ, 40, 5), { kind: "plate", color: "#4a4741" }));
+    room.groups = {
+      red: { label: "đèn đỏ", color: [255, 140, 120], panel: "#aa2824", offUntil: 0 },
+      blue: { label: "đèn xanh", color: [150, 180, 255], panel: "#2846aa", offUntil: 0 },
+    };
+    const names = ["red", "red", "red", "red", "red", "blue", "blue", "blue", "blue", "blue"];
+    for (let k = names.length - 1; k > 0; k--) { const j = rint(0, k); [names[k], names[j]] = [names[j], names[k]]; }
+    let idx = 0;
+    for (let row = 1; row <= 5; row++) for (const x of [-10, 10]) {
+      const g = names[idx++]; lamp(room, x, z0 + 10 + 14 * (row - 0.5), 13.5, { group: g, color: room.groups[g].color });
+    }
+    room.levers.push({ x: -16, z: z0 + 3, group: "red" }, { x: -16, z: z0 + 7, group: "blue" }, { x: -6, z: islandZ, group: "red" }, { x: 6, z: islandZ, group: "blue" });
+  } else {
+    const grid = pathGrid(3, 8, 0.3);
+    const spots = [2, 4, 5, 7];
+    for (let n = 0; n < 2; n++) {
+      const row = spots.splice(rint(0, spots.length - 1), 1)[0];
+      const side = rand() < 0.5 ? -1 : 1;
+      grid[row][side < 0 ? 1 : 3] = grid[row][side < 0 ? 1 : 3] || "extra";
+      const z = rowZ(z0, 8, row);
+      room.platforms.push(Object.assign(rectAt(side * 16.5, z, 7, 7), { kind: "plate", color: "#4a4741" }));
+      room.valves.push({ x: side * 18.4, z, open: false, progress: 0 });
+    }
+    layout(room, grid, 3, 8, 8, 4.5, 0.4, "plate", ["#4e4a44", "#5a4638"]);
+    for (let n = 1; n <= 4; n++) lamp(room, rnd(-10, 10), rowZ(z0, 4, n), 10, { color: [230, 200, 150] });
+    for (const z of [22, 45, 68]) for (const x of [-11, 11]) lamp(room, x, z0 + z, 14, { alarm: true, on: false, color: [255, 60, 46] });
+    room.hatch = { x1: 3, x2: 9, z1: wallZ - 0.6, z2: wallZ + 0.6 };
+    room.solids.push(room.hatch);
+    room.flood = { active: false, t: 0 };
+  }
+  return room;
+}
+
+// ---------------------------------------------------------------------------
+// Trạng thái
+// ---------------------------------------------------------------------------
+let state = "menu";
+let diffKey = "easy", diff = DIFFS.easy;
+let rooms = [], player, decoys = [], time = 0, runTime = 0, demo = true;
+let scareUntil = 0, endInfo = null;
+
+function newPlayer() {
+  return { x: 0, z: 5, facing: { x: 0, z: 1 }, air: 0, h: 0, inWater: false, room: 0, lives: 3, wood: 0, flashes: 0, exposure: null, shadow: null, spawnRoom: 0 };
+}
+
+function spawnMonsters(room, count) {
+  room.monsters = [];
+  for (let n = 0; n < count; n++) {
+    room.monsters.push({ room, x: rnd(room.water.x1 + 3, room.water.x2 - 3), z: rnd(room.water.z1 + 20, room.water.z2 - 3), heading: rnd(0, 6.28), state: "lurk", target: null, waypoint: null, lastSeen: 0, searchUntil: 0, stunnedUntil: 0, cooldownUntil: 0, riseUntil: 0 });
+  }
+}
+
+function startRun(key, isDemo = false) {
+  rand = mulberry32(Date.now() ^ (Math.random() * 1e9));
+  diffKey = key; diff = DIFFS[key]; demo = isDemo;
+  rooms = [0, 1, 2, 3].map(makeRoom);
+  rooms.forEach((r) => spawnMonsters(r, diff.monsters));
+  player = newPlayer();
+  player.flashes = isDemo ? 0 : save.flashes;
+  decoys = []; runTime = 0; time = 0;
+  if (!isDemo) {
+    state = "playing";
+    showScreen(null);
+    setHud(true);
+    toast(`Độ khó ${diff.name}: ${diff.monsters} quái mỗi phòng. Đi trong bóng tối.`, "warning");
+    audio.start();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Luật bóng
+// ---------------------------------------------------------------------------
+function lampCenter(l) { return l.swing ? l.baseX + Math.sin(time * Math.PI * 2 / l.swing.period + l.swing.phase) * l.swing.amp : l.x; }
+function sunk(p, room) {
+  if (!room.flood || !room.flood.active || p.endDock) return false;
+  const level = room.z0 + (ROOM.L - ROOM.DOCK) * (room.flood.t / FLOOD_TIME);
+  return p.z2 < level;
+}
+function supported(x, z, room) {
+  for (const p of room.platforms) if (inRect(p, x, z, 0.35) && !sunk(p, room)) return true;
+  // Bến cuối phòng trước/đầu phòng sau nằm liền nhau.
+  const prev = rooms[room.i - 1], next = rooms[room.i + 1];
+  for (const r of [prev, next]) if (r) for (const p of r.platforms) if ((p.startDock || p.endDock) && inRect(p, x, z, 0.35) && !sunk(p, r)) return true;
+  return false;
+}
+function waterRect(room) { return room.flood && room.flood.active ? { x1: -20, x2: 20, z1: room.z0, z2: room.z0 + ROOM.L - ROOM.DOCK } : room.water; }
+function occluded(room, ax, az, bx, bz) { for (const s of room.stacks) if (segHitsRect(ax, az, bx, bz, s)) return true; return false; }
+
+// Trả về điểm bóng trên mặt nước nếu vật ở (x, z) bị lộ, ngược lại null.
+function exposureAt(room, x, z, h, inWater) {
+  let shadow = null;
+  for (const l of room.lamps) {
+    if (!l.on) continue;
+    const cx = lampCenter(l), d = dist(x, z, cx, l.z);
+    if (d > l.r || occluded(room, cx, l.z, x, z)) continue;
+    if (inWater) return { x, z, shadow: { x, z } };
+    const k = d < 0.01 ? 0 : (0.5 + 2.6 * h) / d;
+    const sx = x + (x - cx) * k, sz = z + (z - l.z) * k;
+    if (!shadow) shadow = { x: sx, z: sz };
+    if (!supported(sx, sz, room) && inRect(waterRect(room), sx, sz)) return { x: sx, z: sz, shadow: { x: sx, z: sz } };
+  }
+  return shadow ? { exposed: false, shadow } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Âm thanh tổng hợp (chỉ bật sau khi người chơi bấm nút)
+// ---------------------------------------------------------------------------
+const audio = {
+  ctx: null, master: null, muted: false,
+  start() {
+    if (this.ctx) return;
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.5; this.master.connect(this.ctx.destination);
+      const drone = this.ctx.createOscillator(); drone.type = "sawtooth"; drone.frequency.value = 43;
+      const f = this.ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 140;
+      const g = this.ctx.createGain(); g.gain.value = 0.07;
+      drone.connect(f); f.connect(g); g.connect(this.master); drone.start();
+    } catch (e) { this.ctx = null; }
+  },
+  noise(dur, freq, vol) {
+    if (!this.ctx) return;
+    const c = this.ctx, buf = c.createBuffer(1, c.sampleRate * dur, c.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = freq;
+    const g = c.createGain(); g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(this.master); src.start();
+  },
+  tone(freq, dur, vol, type = "square") {
+    if (!this.ctx) return;
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    o.connect(g); g.connect(this.master); o.start(); o.stop(c.currentTime + dur);
+  },
+  splash() { this.noise(0.35, 900, 0.5); },
+  scare() { this.noise(0.9, 3000, 0.9); this.tone(70, 0.9, 0.5, "sawtooth"); },
+  alarm() { this.tone(660, 0.18, 0.12); setTimeout(() => this.tone(520, 0.18, 0.12), 200); },
+  click() { this.tone(240, 0.06, 0.1); },
+  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.5; return this.muted; },
+};
+
+// ---------------------------------------------------------------------------
+// Điều khiển
+// ---------------------------------------------------------------------------
+const keys = new Set();
+const pressed = new Set();
+const stick = { x: 0, z: 0, id: null };
+addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) e.preventDefault();
+  if (!keys.has(k)) pressed.add(k);
+  keys.add(k);
+  if ((k === "p" || k === "escape") && (state === "playing" || state === "paused")) togglePause();
+  if (k === "m") toggleMute();
+});
+addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+addEventListener("blur", () => keys.clear());
+
+const isTouch = matchMedia("(pointer: coarse)").matches;
+if (isTouch) $("game").classList.add("touch-ui");
+function bindHold(id, key) {
+  const el = $(id);
+  el.addEventListener("pointerdown", (e) => { e.preventDefault(); pressed.add(key); keys.add(key); });
+  const up = () => keys.delete(key);
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("pointerleave", up);
+}
+bindHold("t-jump", " "); bindHold("t-use", "e"); bindHold("t-throw", "f");
+const stickEl = $("stick"), knob = $("knob");
+stickEl.addEventListener("pointerdown", (e) => { stick.id = e.pointerId; stickEl.setPointerCapture(e.pointerId); moveStick(e); });
+stickEl.addEventListener("pointermove", (e) => { if (e.pointerId === stick.id) moveStick(e); });
+const endStick = () => { stick.id = null; stick.x = stick.z = 0; knob.style.transform = ""; };
+stickEl.addEventListener("pointerup", endStick); stickEl.addEventListener("pointercancel", endStick);
+function moveStick(e) {
+  const r = stickEl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const max = r.width / 2 - 20, len = Math.hypot(dx, dy), k = len > max ? max / len : 1;
+  knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+  stick.x = (dx * k) / max; stick.z = -(dy * k) / max;
+}
+
+// ---------------------------------------------------------------------------
+// Cập nhật
+// ---------------------------------------------------------------------------
+function roomOf(z) { return rooms[clamp(Math.floor(z / ROOM.L), 0, rooms.length - 1)]; }
+
+function interactables(room) {
+  const list = [];
+  for (const p of room.piles) list.push({ x: p.x, z: p.z, text: "Nhặt mảnh gỗ", act: () => { player.wood = 3; toast("Đã nhặt 3 mảnh gỗ. Bấm F để ném xuống chỗ nước có đèn.", "success"); audio.click(); } });
+  for (const l of room.levers) {
+    const g = room.groups[l.group];
+    list.push({ x: l.x, z: l.z, text: `Ngắt ${g.label}`, act: () => { g.offUntil = time + BREAKER_TIME; toast(`Đã ngắt ${g.label} trong ${BREAKER_TIME} giây.`, "info"); audio.click(); } });
+  }
+  for (const v of room.valves) if (!v.open) list.push({ x: v.x, z: v.z, text: "Giữ E để mở van", valve: v });
+  return list;
+}
+
+function update(dt) {
+  time += dt;
+  const room = roomOf(player.z);
+  if (demo) { updateRooms(dt); for (const m of rooms[0].monsters) updateMonster(m, dt, [], null); return; }
+  runTime += dt;
+
+  // Di chuyển
+  let mx = stick.x, mz = stick.z;
+  if (keys.has("a") || keys.has("arrowleft")) mx -= 1;
+  if (keys.has("d") || keys.has("arrowright")) mx += 1;
+  if (keys.has("w") || keys.has("arrowup")) mz += 1;
+  if (keys.has("s") || keys.has("arrowdown")) mz -= 1;
+  const len = Math.hypot(mx, mz);
+  if (len > 0.1) { player.facing = { x: mx / len, z: mz / len }; if (len > 1) { mx /= len; mz /= len; } }
+  const speed = player.inWater && player.air <= 0 ? PLAYER.waterSpeed : PLAYER.speed;
+  moveWithCollision(mx * speed * dt, mz * speed * dt);
+
+  // Nhảy / leo
+  if (pressed.has(" ") && player.air <= 0) {
+    if (player.inWater) climb(room); else { player.air = PLAYER.jumpTime; }
+  }
+  if (player.air > 0) {
+    player.air -= dt;
+    player.h = Math.sin(Math.PI * (1 - Math.max(0, player.air) / PLAYER.jumpTime));
+    if (player.air <= 0) { player.h = 0; land(); }
+  } else {
+    const wasWater = player.inWater;
+    player.inWater = !supported(player.x, player.z, roomOf(player.z));
+    if (player.inWater && !wasWater) audio.splash();
+  }
+
+  // Tương tác
+  const near = nearestInteractable(room);
+  if (near && near.valve) {
+    if (keys.has("e")) {
+      near.valve.progress += dt / VALVE_HOLD;
+      if (near.valve.progress >= 1) openValve(room, near.valve);
+    } else near.valve.progress = Math.max(0, near.valve.progress - dt);
+  } else if (near && pressed.has("e")) near.act();
+  showPrompt(near);
+
+  if (pressed.has("f")) throwWood();
+  if (pressed.has("q")) useFlash(room);
+
+  updateRooms(dt);
+  updateDecoys(dt);
+
+  // Bóng
+  const exp = exposureAt(room, player.x, player.z, player.h, player.inWater && player.air <= 0);
+  player.exposure = exp && exp.exposed !== false ? exp : null;
+  player.shadow = exp ? exp.shadow : null;
+
+  const exposures = [];
+  if (player.exposure) exposures.push({ x: player.exposure.x, z: player.exposure.z, player: true });
+  for (const d of decoys) if (d.state === "float" && d.room === room) {
+    const e = exposureAt(room, d.x, d.z, 0, true);
+    if (e && e.exposed !== false) exposures.push({ x: d.x, z: d.z, decoy: d });
+  }
+  const swimmer = player.inWater && player.air <= 0 ? player : null;
+  for (const m of room.monsters) updateMonster(m, dt, exposures, swimmer);
+
+  // Thoát
+  if (room.i === 3 && room.flood.active && player.z > room.z0 + ROOM.L + 0.6 && player.x > 3 && player.x < 9) win();
+  if (room.i !== player.room) { player.room = room.i; toast(`Phòng ${room.i + 1}/4 · ${room.name}`, "info"); }
+}
+
+function moveWithCollision(dx, dz) {
+  const r = PLAYER.r;
+  player.x = clamp(player.x + dx, -ROOM.W / 2 + r, ROOM.W / 2 - r);
+  player.z = clamp(player.z + dz, r, rooms.length * ROOM.L + 3);
+  const room = roomOf(player.z);
+  for (const rr of [rooms[room.i - 1], room, rooms[room.i + 1]]) if (rr) for (const s of rr.solids) {
+    const nx = clamp(player.x, s.x1, s.x2), nz = clamp(player.z, s.z1, s.z2);
+    const ox = player.x - nx, oz = player.z - nz, d = Math.hypot(ox, oz);
+    if (d < r) {
+      if (d > 0.0001) { player.x = nx + ox / d * r; player.z = nz + oz / d * r; }
+      else { // tâm nằm trong khối: đẩy ra cạnh gần nhất
+        const opts = [[player.x - s.x1, -1, 0], [s.x2 - player.x, 1, 0], [player.z - s.z1, 0, -1], [s.z2 - player.z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+        player.x += opts[1] * (opts[0] + r); player.z += opts[2] * (opts[0] + r);
+      }
+    }
+  }
+}
+
+function land() {
+  const room = roomOf(player.z);
+  player.inWater = !supported(player.x, player.z, room);
+  if (player.inWater) audio.splash();
+}
+
+function climb(room) {
+  let best = null, bd = 1.8;
+  for (const rr of [rooms[room.i - 1], room, rooms[room.i + 1]]) if (rr) for (const p of rr.platforms) {
+    if (sunk(p, rr)) continue;
+    const nx = clamp(player.x, p.x1 + 0.6, p.x2 - 0.6), nz = clamp(player.z, p.z1 + 0.6, p.z2 - 0.6);
+    const d = dist(player.x, player.z, nx, nz) - PLAYER.r;
+    if (d < bd) { bd = d; best = { x: nx, z: nz }; }
+  }
+  if (best) { player.x = best.x; player.z = best.z; player.inWater = false; audio.splash(); }
+}
+
+function nearestInteractable(room) {
+  let best = null, bd = 2.8;
+  for (const it of interactables(room)) { const d = dist(player.x, player.z, it.x, it.z); if (d < bd) { bd = d; best = it; } }
+  return best;
+}
+
+function openValve(room, v) {
+  v.open = true; v.progress = 0; room.opened++;
+  room.alarmUntil = time + 3; audio.alarm();
+  if (room.opened >= 2) {
+    room.flood.active = true; room.flood.t = 0;
+    room.solids.splice(room.solids.indexOf(room.hatch), 1);
+    room.objective = "Nước đang dâng! Chạy tới cửa thoát cuối phòng.";
+    toast("Cửa thoát đã mở! Đèn báo động bật hết. Chạy về cuối phòng!", "warning");
+  } else {
+    room.objective = `Tìm và giữ E để mở van xả nước (${room.opened}/2).`;
+    toast("Mở được van 1/2. Đèn báo động đang nháy!", "warning");
+  }
+}
+
+function throwWood() {
+  if (player.wood <= 0) { toast("Hết mảnh gỗ. Nhặt thêm ở đống gỗ trên bến.", "info"); return; }
+  player.wood--;
+  const tx = clamp(player.x + player.facing.x * 7, -19.5, 19.5), tz = player.z + player.facing.z * 7;
+  decoys.push({ sx: player.x, sz: player.z, x: player.x, z: player.z, tx, tz, t: 0, state: "fly", until: 0, room: null, rot: rnd(0, 3) });
+}
+
+function updateDecoys(dt) {
+  for (let i = decoys.length - 1; i >= 0; i--) {
+    const d = decoys[i];
+    if (d.state === "fly") {
+      d.t += dt / 0.45; const k = Math.min(1, d.t);
+      d.x = d.sx + (d.tx - d.sx) * k; d.z = d.sz + (d.tz - d.sz) * k;
+      if (k >= 1) {
+        const room = roomOf(d.z);
+        if (!supported(d.x, d.z, room) && inRect(waterRect(room), d.x, d.z)) { d.state = "float"; d.room = room; d.until = time + DECOY_TIME; audio.noise(0.2, 1200, 0.2); }
+        else { d.state = "ground"; d.until = time + 2.5; }
+      }
+    } else if (time > d.until) decoys.splice(i, 1);
+  }
+}
+
+function useFlash(room) {
+  if (player.flashes <= 0) { toast("Hết bóng đèn magie. Mua thêm ở màn hình chính.", "info"); return; }
+  player.flashes--; save.flashes = Math.max(0, save.flashes - 1); persist();
+  const fx = $("flashfx"); fx.style.transition = "none"; fx.style.opacity = 0.85;
+  requestAnimationFrame(() => { fx.style.transition = "opacity .6s"; fx.style.opacity = 0; });
+  let n = 0;
+  for (const m of room.monsters) if (dist(m.x, m.z, player.x, player.z) <= FLASH_RADIUS) { m.stunnedUntil = time + MON.stun; m.state = "lurk"; m.target = null; n++; }
+  toast(n ? `Quái bị lóa mắt trong ${MON.stun} giây!` : "Không có quái nào trong tầm chói.", n ? "success" : "info");
+}
+
+function updateRooms(dt) {
+  for (const room of rooms) {
+    if (room.groups) {
+      for (const l of room.lamps) {
+        const g = room.groups[l.group];
+        l.on = time >= g.offUntil;
+        l.flicker = !l.on && g.offUntil - time < 1.5;
+      }
+    }
+    if (room.flood) {
+      const alarmOn = room.flood.active || (time < room.alarmUntil && Math.floor(time * 4) % 2 === 0);
+      for (const l of room.lamps) if (l.alarm) l.on = alarmOn;
+      if (room.flood.active && !demo) {
+        room.flood.t += dt;
+        if (room.flood.t >= FLOOD_TIME) drown(room);
+      }
+    }
+  }
+}
+
+function flatDist(a, b) { return dist(a.x, a.z, b.x, b.z); }
+function updateMonster(m, dt, exposures, swimmer) {
+  const water = waterRect(m.room);
+  if (time < m.stunnedUntil || time < m.riseUntil) return;
+  let best = null, bd = Infinity;
+  if (time >= m.cooldownUntil) for (const e of exposures) { const d = flatDist(e, m); if (d < bd) { bd = d; best = e; } }
+  if (best) { m.state = "hunt"; m.target = { x: best.x, z: best.z }; m.lastSeen = time; }
+  else if (m.state === "hunt") {
+    if (!m.target || flatDist(m.target, m) < 1 || time - m.lastSeen > MON.forget) { m.state = "search"; m.searchUntil = time + MON.search; }
+  } else if (m.state === "search" && time >= m.searchUntil) { m.state = "lurk"; m.waypoint = null; }
+
+  let goal = null, speed = MON.lurk;
+  if (m.state === "hunt") { goal = m.target; speed = best && bd < MON.lungeRange ? MON.lunge : diff.hunt; }
+  else if (m.state === "lurk") {
+    if (!m.waypoint || flatDist(m.waypoint, m) < 1.5) m.waypoint = { x: rnd(water.x1 + 2, water.x2 - 2), z: rnd(water.z1 + 2, water.z2 - 2) };
+    goal = m.waypoint;
+  }
+  if (goal) {
+    const dx = goal.x - m.x, dz = goal.z - m.z, d = Math.hypot(dx, dz);
+    if (d > 0.05) {
+      const step = Math.min(d, speed * dt);
+      m.x = clamp(m.x + dx / d * step, water.x1 + 1.5, water.x2 - 1.5);
+      m.z = clamp(m.z + dz / d * step, water.z1 + 1.5, water.z2 - 1.5);
+      m.heading = lerpAngle(m.heading, Math.atan2(dx, dz), Math.min(1, dt * 6));
+    }
+  } else m.heading += dt * 1.5;
+
+  if (demo || time < m.cooldownUntil) return;
+  if (best && bd <= MON.grab) {
+    if (best.player && dist(player.x, player.z, m.x, m.z) <= MON.reach) grabbed(m);
+    else if (best.decoy) { best.decoy.until = 0; m.state = "search"; m.searchUntil = time + MON.search; }
+  }
+  if (swimmer && state === "playing" && dist(swimmer.x, swimmer.z, m.x, m.z) <= MON.touch) grabbed(m);
+}
+
+// ---------------------------------------------------------------------------
+// Bị tóm, thắng, thua
+// ---------------------------------------------------------------------------
+function grabbed(m) {
+  if (state !== "playing") return;
+  m.riseUntil = time + 0.9; m.cooldownUntil = time + MON.cooldown;
+  player.lives--;
+  state = "scare"; scareUntil = performance.now() + 950;
+  showScare(); audio.scare();
+}
+
+function afterScare() {
+  $("scare").hidden = true;
+  if (player.lives <= 0) return lose("NÓ đã kéo bạn xuống đáy tàu.");
+  respawn(roomOf(player.z));
+  toast(`NÓ đã kéo bạn xuống! Còn ${player.lives} mạng. Quay lại bến đầu phòng.`, "danger");
+  state = "playing";
+}
+
+function respawn(room) {
+  player.x = rnd(-6, 6); player.z = room.z0 + 5; player.air = 0; player.h = 0; player.inWater = false;
+  for (const m of room.monsters) { m.cooldownUntil = time + 3; m.state = "lurk"; m.target = null; m.z = clamp(m.z, room.water.z1 + 25, room.water.z2 - 2); }
+}
+
+function drown(room) {
+  player.lives--;
+  room.flood.t = 0;
+  if (player.lives <= 0) return lose("Nước đã ngập kín buồng máy.");
+  toast(`Nước ngập kín phòng! Còn ${player.lives} mạng. Nước rút, chạy lại nhanh hơn.`, "danger");
+  if (player.z >= room.z0) respawn(room);
+}
+
+function win() {
+  if (state !== "playing") return;
+  state = "end";
+  let coins = diff.reward + player.lives * 10;
+  save.coins += coins;
+  if (diffKey === "normal") save.normalWins++;
+  const prev = save.best[diffKey];
+  if (!prev || runTime < prev) save.best[diffKey] = runTime;
+  persist();
+  endInfo = { won: true, coins };
+  showEnd(true, `Bạn đã thoát khỏi con tàu ở độ khó ${diff.name}.`, coins);
+}
+
+function lose(reason) {
+  state = "end";
+  const coins = 10 + player.room * 10;
+  save.coins += coins; persist();
+  showEnd(false, `${reason} Bạn đã tới phòng ${player.room + 1}/4.`, coins);
+}
+
+// ---------------------------------------------------------------------------
+// Vẽ
+// ---------------------------------------------------------------------------
+const canvas = $("view"), ctx = canvas.getContext("2d");
+const lightCanvas = document.createElement("canvas"), lctx = lightCanvas.getContext("2d");
+const lampCanvas = document.createElement("canvas"), tctx = lampCanvas.getContext("2d");
+const LS = 0.5; // độ phân giải lớp ánh sáng
+let W = 0, H = 0, dpr = 1, ppu = 14, cam = { x: 0, z: 0 };
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  lightCanvas.width = lampCanvas.width = Math.ceil(W * LS); lightCanvas.height = lampCanvas.height = Math.ceil(H * LS);
+  ppu = clamp(Math.min(W / 46, H / 30), 9, 22);
+}
+addEventListener("resize", resize); resize();
+const sx = (x) => (x - cam.x) * ppu + W / 2;
+const sy = (z) => -(z - cam.z) * ppu + H / 2;
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+function visibleRooms() { return rooms.filter((r) => sy(r.z0) > -50 && sy(r.z0 + ROOM.L) < H + 50); }
+
+function drawRect(r, fill) { ctx.fillStyle = fill; ctx.fillRect(sx(r.x1), sy(r.z2), (r.x2 - r.x1) * ppu, (r.z2 - r.z1) * ppu); }
+
+function drawWorld() {
+  ctx.fillStyle = "#07090a"; ctx.fillRect(0, 0, W, H);
+  const vis = visibleRooms();
+  // Sàn tàu và nước
+  for (const room of vis) {
+    drawRect({ x1: -20, x2: 20, z1: room.z0, z2: room.z0 + ROOM.L }, "#0d2523");
+    // gợn nước
+    ctx.strokeStyle = "rgba(140, 210, 200, 0.06)"; ctx.lineWidth = 1;
+    for (let z = room.z0 + 1; z < room.z0 + ROOM.L; z += 2.2) {
+      ctx.beginPath();
+      for (let x = -20; x <= 20; x += 2) { const y = sy(z + Math.sin(x * 0.6 + time * 1.3 + z) * 0.25); x === -20 ? ctx.moveTo(sx(x), y) : ctx.lineTo(sx(x), y); }
+      ctx.stroke();
+    }
+  }
+  // Quái dưới nước (thân tối mờ)
+  for (const room of vis) for (const m of room.monsters) drawMonsterBody(m);
+  // Mồi nhử nổi
+  for (const d of decoys) if (d.state !== "fly") drawPlank(d.x, d.z, d.rot, d.state === "float" ? 0.85 : 1);
+  // Bến, thùng, ván
+  for (const room of vis) {
+    for (const p of room.platforms) drawPlatform(p, room);
+    for (const s of room.stacks) drawStack(s);
+    for (const s of room.solids) if (s !== room.hatch && !room.stacks.includes(s)) drawRect(s, "#2a2420");
+    if (room.hatch && room.solids.includes(room.hatch)) drawRect(room.hatch, "#7a3a20");
+    for (const p of room.piles) drawPile(p);
+    for (const l of room.levers) drawLever(l, room);
+    for (const v of room.valves) drawValve(v);
+    if (room.i === 3) { ctx.fillStyle = room.flood.active ? "#86d698" : "#3a3a36"; ctx.fillRect(sx(3), sy(room.z0 + ROOM.L + 0.6), 6 * ppu, 0.5 * ppu); }
+    drawDockLabel(room);
+  }
+  // Bóng người chơi
+  if (player.shadow) {
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.beginPath(); ctx.ellipse(sx(player.shadow.x), sy(player.shadow.z), PLAYER.r * ppu * 1.2, PLAYER.r * ppu * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // Mảnh gỗ đang bay
+  for (const d of decoys) if (d.state === "fly") drawPlank(d.x, d.z, d.rot + d.t * 6, 1, Math.sin(Math.PI * Math.min(1, d.t)));
+  drawPlayer();
+}
+
+function drawPlatform(p, room) {
+  const isSunk = sunk(p, room);
+  const x = sx(p.x1), y = sy(p.z2), w = (p.x2 - p.x1) * ppu, h = (p.z2 - p.z1) * ppu;
+  if (p.kind === "dock") {
+    ctx.fillStyle = isSunk ? "#1c2c2a" : "#3a3833"; ctx.fillRect(x, y, w, h);
+    if (!isSunk) { ctx.fillStyle = "rgba(255,255,255,0.04)"; for (let gx = p.x1 + 1; gx < p.x2; gx += 2) for (let gz = p.z1 + 1; gz < p.z2; gz += 2) ctx.fillRect(sx(gx), sy(gz), 2, 2); }
+    return;
+  }
+  ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(x + 3, y + 4, w, h); // bóng đổ
+  ctx.fillStyle = isSunk ? "#1f3331" : p.color; ctx.fillRect(x, y, w, h);
+  if (isSunk) return;
+  ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 1;
+  if (p.kind === "crate" || p.kind === "plank") {
+    const step = (p.kind === "crate" ? 1.25 : 1.15) * ppu;
+    for (let yy = y + step; yy < y + h - 1; yy += step) { ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke(); }
+  }
+  ctx.strokeStyle = "rgba(255,230,190,0.12)"; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+
+function drawStack(s) {
+  const x = sx(s.x1), y = sy(s.z2), w = (s.x2 - s.x1) * ppu, h = (s.z2 - s.z1) * ppu;
+  ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x + 8, y + 10, w, h);
+  ctx.fillStyle = "#8a6a44"; ctx.fillRect(x - 2, y - 4, w, h);
+  ctx.strokeStyle = "rgba(0,0,0,0.4)"; ctx.lineWidth = 2; ctx.strokeRect(x + 2, y, w - 8, h - 8);
+  ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.lineTo(x + w - 6, y + h - 8); ctx.stroke();
+}
+
+function drawPlank(x, z, rot, alpha, lift = 0) {
+  ctx.save(); ctx.translate(sx(x), sy(z) - lift * ppu * 1.5); ctx.rotate(rot); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#8a6440"; ctx.fillRect(-1.5 * ppu, -0.3 * ppu, 3 * ppu, 0.6 * ppu);
+  ctx.restore();
+}
+
+function drawPile(p) { for (let i = 0; i < 4; i++) drawPlank(p.x + (i % 2) * 0.4, p.z + i * 0.3, i * 0.7, 1); }
+
+function drawLever(l, room) {
+  const g = room.groups[l.group], off = time < g.offUntil;
+  ctx.fillStyle = g.panel; ctx.fillRect(sx(l.x) - 0.7 * ppu, sy(l.z) - 0.7 * ppu, 1.4 * ppu, 1.4 * ppu);
+  ctx.strokeStyle = "#111"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx(l.x), sy(l.z));
+  ctx.lineTo(sx(l.x + (off ? -0.9 : 0.9)), sy(l.z + 0.9)); ctx.stroke();
+}
+
+function drawValve(v) {
+  ctx.strokeStyle = v.open ? "#46964f" : "#b4241e"; ctx.lineWidth = Math.max(2, ppu * 0.3);
+  ctx.beginPath(); ctx.arc(sx(v.x), sy(v.z), ppu * 1.3, 0, Math.PI * 2); ctx.stroke();
+  const a = v.open ? Math.PI / 4 : time * (v.progress > 0 ? 6 : 0);
+  ctx.beginPath(); ctx.moveTo(sx(v.x) + Math.cos(a) * ppu * 1.3, sy(v.z) + Math.sin(a) * ppu * 1.3); ctx.lineTo(sx(v.x) - Math.cos(a) * ppu * 1.3, sy(v.z) - Math.sin(a) * ppu * 1.3); ctx.stroke();
+}
+
+function drawDockLabel(room) {
+  ctx.fillStyle = "rgba(238,230,214,0.18)"; ctx.font = `700 ${Math.round(ppu * 1.6)}px Oswald, sans-serif`; ctx.textAlign = "center";
+  ctx.fillText(`${room.i + 1} · ${room.name.toUpperCase()}`, sx(0), sy(room.z0 + 4.4));
+}
+
+function drawMonsterBody(m) {
+  ctx.save(); ctx.translate(sx(m.x), sy(m.z)); ctx.rotate(-m.heading);
+  const rising = time < m.riseUntil;
+  ctx.fillStyle = rising ? "#121614" : "rgba(4,7,7,0.72)";
+  ctx.beginPath(); ctx.ellipse(0, 0, 2.5 * ppu, 5 * ppu, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-2 * ppu, -1 * ppu); ctx.lineTo(-5 * ppu, 1 * ppu); ctx.lineTo(-2 * ppu, 2.5 * ppu); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(2 * ppu, -1 * ppu); ctx.lineTo(5 * ppu, 1 * ppu); ctx.lineTo(2 * ppu, 2.5 * ppu); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-1 * ppu, 4.5 * ppu); ctx.lineTo(0, 8 * ppu + Math.sin(time * 4) * ppu * 0.5); ctx.lineTo(1 * ppu, 4.5 * ppu); ctx.fill();
+  ctx.restore();
+}
+
+const EYES = [[-1.3, -3.6], [0, -4.1], [1.3, -3.6], [-1.7, -2], [1.7, -2], [-0.7, -1.2], [0.7, -1.2], [0, 0.4]];
+function drawMonsterEyes(m) {
+  const stunned = time < m.stunnedUntil;
+  const color = stunned ? "#5a5a64" : m.state === "hunt" ? "#ff3a26" : m.state === "search" ? "#ffb046" : "#d6e0be";
+  const alpha = stunned ? 0.5 : m.state === "hunt" || time < m.riseUntil ? 1 : 0.6;
+  ctx.save(); ctx.translate(sx(m.x), sy(m.z)); ctx.rotate(-m.heading);
+  ctx.fillStyle = color; ctx.globalAlpha = alpha; ctx.shadowColor = color; ctx.shadowBlur = stunned ? 0 : 10;
+  for (const [ex, ez] of EYES) { ctx.beginPath(); ctx.arc(ex * ppu, -ez * ppu, Math.max(1.5, ppu * 0.32), 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+
+function drawPlayer() {
+  const scale = 1 + player.h * 0.35, r = PLAYER.r * ppu * scale;
+  const x = sx(player.x), y = sy(player.z) - player.h * ppu * 1.2;
+  ctx.fillStyle = "#e6dac8"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#1a1a1a"; ctx.beginPath(); ctx.arc(x + player.facing.x * r * 0.55, y - player.facing.z * r * 0.55, r * 0.28, 0, Math.PI * 2); ctx.fill();
+  if (player.inWater && player.air <= 0) { ctx.strokeStyle = "rgba(160,220,210,0.5)"; ctx.beginPath(); ctx.arc(x, y, r + 4 + Math.sin(time * 6) * 2, 0, Math.PI * 2); ctx.stroke(); }
+}
+
+function drawLights() {
+  const lw = lightCanvas.width, lh = lightCanvas.height;
+  lctx.globalCompositeOperation = "source-over"; lctx.clearRect(0, 0, lw, lh);
+  lctx.fillStyle = "rgba(2,5,8,0.88)"; lctx.fillRect(0, 0, lw, lh);
+  for (const room of visibleRooms()) for (const l of room.lamps) {
+    if (!l.on) continue;
+    const cx = sx(lampCenter(l)) * LS, cy = sy(l.z) * LS, rad = l.r * ppu * LS;
+    if (cx + rad < 0 || cx - rad > lw || cy + rad < 0 || cy - rad > lh) continue;
+    tctx.globalCompositeOperation = "source-over"; tctx.clearRect(0, 0, lw, lh);
+    const g = tctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    g.addColorStop(0, rgba(l.color, 1)); g.addColorStop(0.6, rgba(l.color, 0.85)); g.addColorStop(1, rgba(l.color, 0));
+    tctx.fillStyle = g; tctx.beginPath(); tctx.arc(cx, cy, rad, 0, Math.PI * 2); tctx.fill();
+    // Chồng thùng cao chắn sáng
+    const near = room.stacks.filter((s) => dist(lampCenter(l), l.z, (s.x1 + s.x2) / 2, (s.z1 + s.z2) / 2) < l.r + 4);
+    if (near.length) {
+      tctx.globalCompositeOperation = "destination-out"; tctx.fillStyle = "#000";
+      for (const s of near) {
+        const pts = [[s.x1, s.z1], [s.x2, s.z1], [s.x2, s.z2], [s.x1, s.z2]].map(([x, z]) => [sx(x) * LS, sy(z) * LS]);
+        for (let i = 0; i < 4; i++) {
+          const a = pts[i], b = pts[(i + 1) % 4];
+          const far = (p) => { const dx = p[0] - cx, dy = p[1] - cy, d = Math.hypot(dx, dy) || 1; return [p[0] + dx / d * 4000, p[1] + dy / d * 4000]; };
+          const a2 = far(a), b2 = far(b);
+          tctx.beginPath(); tctx.moveTo(a[0], a[1]); tctx.lineTo(b[0], b[1]); tctx.lineTo(b2[0], b2[1]); tctx.lineTo(a2[0], a2[1]); tctx.closePath(); tctx.fill();
+        }
+      }
+      tctx.globalCompositeOperation = "source-over"; tctx.fillStyle = g;
+      for (const s of near) tctx.fillRect(sx(s.x1) * LS, sy(s.z2) * LS, (s.x2 - s.x1) * ppu * LS, (s.z2 - s.z1) * ppu * LS);
+    }
+    lctx.globalCompositeOperation = "destination-out"; lctx.drawImage(lampCanvas, 0, 0);
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.16; ctx.drawImage(lampCanvas, 0, 0, W, H); ctx.restore();
+  }
+  // Tầm nhìn quanh người chơi (chỉ để thấy đường, không ảnh hưởng luật bóng)
+  if (player) {
+    const px = sx(player.x) * LS, py = sy(player.z) * LS, pr = 6 * ppu * LS;
+    const g = lctx.createRadialGradient(px, py, 0, px, py, pr);
+    g.addColorStop(0, "rgba(0,0,0,0.6)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    lctx.globalCompositeOperation = "destination-out"; lctx.fillStyle = g; lctx.beginPath(); lctx.arc(px, py, pr, 0, Math.PI * 2); lctx.fill();
+  }
+  ctx.drawImage(lightCanvas, 0, 0, W, H);
+}
+
+function drawOverlay() {
+  for (const room of visibleRooms()) {
+    for (const m of room.monsters) drawMonsterEyes(m);
+    for (const l of room.lamps) {
+      const on = l.on || (l.flicker && Math.floor(time * 7) % 2 === 0);
+      ctx.fillStyle = on ? rgba(l.color, 1) : "#2a2622"; ctx.shadowColor = rgba(l.color, 1); ctx.shadowBlur = on ? 16 : 0;
+      ctx.beginPath(); ctx.arc(sx(lampCenter(l)), sy(l.z), Math.max(3, ppu * 0.45), 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+  if (player.exposure) {
+    const pulse = 1 + Math.sin(time * 10) * 0.15;
+    ctx.strokeStyle = "rgba(255,78,60,0.9)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(sx(player.exposure.x), sy(player.exposure.z), PLAYER.r * ppu * 1.8 * pulse, PLAYER.r * ppu * 1.4 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  for (const d of decoys) if (d.state === "float") {
+    const e = exposureAt(d.room, d.x, d.z, 0, true);
+    if (e && e.exposed !== false) { ctx.strokeStyle = "rgba(255,206,128,0.8)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx(d.x), sy(d.z), ppu * (1.6 + Math.sin(time * 8) * 0.2), 0, Math.PI * 2); ctx.stroke(); }
+  }
+}
+
+function render() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (demo) { cam.x = 0; cam.z = 20 + Math.sin(time * 0.15) * 14; }
+  else {
+    const wantX = W / ppu > 44 ? 0 : clamp(player.x, -20 + W / ppu / 2 - 2, 20 - W / ppu / 2 + 2);
+    cam.x += (wantX - cam.x) * 0.12; cam.z += (player.z + 4 - cam.z) * 0.12;
+  }
+  drawWorld(); drawLights(); drawOverlay();
+}
+
+// ---------------------------------------------------------------------------
+// HUD và màn hình
+// ---------------------------------------------------------------------------
+const HEART = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 16s-6-3.8-6-8.2A3.4 3.4 0 0 1 9 5.3a3.4 3.4 0 0 1 6 2.5C15 12.2 9 16 9 16z" fill="#ff4e3c"/></svg>';
+function setHud(on) { for (const id of ["hud-top", "hud-right", "hud-left"]) $(id).hidden = !on; $("touch").hidden = !(on && isTouch); if (!on) { $("prompt").hidden = true; $("flood").hidden = true; } }
+function showScreen(id) { for (const s of ["menu", "pause", "end"]) $(s).hidden = s !== id; }
+
+let lastHud = {};
+function updateHud() {
+  const room = roomOf(player.z);
+  const set = (key, val, fn) => { if (lastHud[key] !== val) { lastHud[key] = val; fn(val); } };
+  set("room", `Phòng ${room.i + 1}/4 · ${room.name}`, (v) => $("room-label").textContent = v);
+  set("obj", room.objective, (v) => $("objective").textContent = v);
+  const exposed = !!player.exposure;
+  set("exp", exposed, (v) => { $("stealth").classList.toggle("exposed", v); $("stealth-text").textContent = v ? "BÓNG CỦA BẠN ĐANG IN TRÊN MẶT NƯỚC" : player.inWater ? "Đang ở dưới nước, trong bóng tối" : "Ẩn trong bóng tối"; });
+  set("water", player.inWater, () => { if (!exposed) $("stealth-text").textContent = player.inWater ? "Đang ở dưới nước, trong bóng tối" : "Ẩn trong bóng tối"; });
+  set("lives", player.lives, (v) => $("lives").innerHTML = [0, 1, 2].map((i) => i < v ? HEART : HEART.replace("<svg", '<svg class="lost"')).join(""));
+  set("wood", player.wood, (v) => $("wood-count").textContent = v);
+  set("flash", player.flashes, (v) => $("flash-count").textContent = v);
+  const flood = room.flood && room.flood.active;
+  $("flood").hidden = !flood;
+  if (flood) { const left = Math.max(0, FLOOD_TIME - room.flood.t); $("flood-time").textContent = Math.ceil(left); $("flood-fill").style.width = `${(left / FLOOD_TIME) * 100}%`; }
+  let nearest = Infinity;
+  for (const m of room.monsters) nearest = Math.min(nearest, dist(m.x, m.z, player.x, player.z));
+  const danger = clamp((14 - nearest) / 10, 0, 1);
+  $("danger").style.opacity = Math.max(danger, exposed ? 0.35 : 0) * (0.85 + 0.15 * Math.sin(time * 8));
+}
+
+function showPrompt(it) {
+  const el = $("prompt");
+  if (!it || state !== "playing") { el.hidden = true; return; }
+  el.hidden = false;
+  $("prompt-key").textContent = isTouch ? "Dùng" : "E";
+  $("prompt-text").textContent = it.text;
+  el.style.setProperty("--p", it.valve ? it.valve.progress : 0);
+}
+
+function toast(text, kind = "info") {
+  const colors = { info: "var(--brass)", success: "var(--success)", warning: "var(--warning)", danger: "var(--danger)" };
+  const el = document.createElement("div");
+  el.className = "card toast"; el.style.setProperty("--accent", colors[kind]); el.textContent = text;
+  const box = $("toasts"); box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, kind === "danger" ? 5500 : 4000);
+}
+
+function showScare() {
+  const box = $("scare"); box.innerHTML = "";
+  for (let i = 0; i < 14; i++) {
+    const e = document.createElement("i"), s = rint(28, 70);
+    e.style.cssText = `left:${rnd(18, 82)}%;top:${rnd(22, 78)}%;width:${s}px;height:${s}px`;
+    box.appendChild(e);
+  }
+  box.hidden = false;
+}
+
+function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, "0")}`; }
+
+function showEnd(won, text, coins) {
+  setHud(false);
+  $("end-title").textContent = won ? "Bạn đã thoát lên boong" : "Bạn đã bị kéo xuống";
+  $("end-title").style.color = won ? "var(--success)" : "var(--danger)";
+  $("end-text").textContent = text;
+  const best = save.best[diffKey];
+  $("end-stats").innerHTML = `
+    <div class="stat"><b>+${coins}</b><span>xu nhận được</span></div>
+    <div class="stat"><b>${fmtTime(runTime)}</b><span>thời gian</span></div>
+    <div class="stat"><b>${best ? fmtTime(best) : "–"}</b><span>kỷ lục ${diff.name}</span></div>`;
+  showScreen("end");
+  $("again").focus();
+}
+
+function renderMenu() {
+  $("menu-coins").textContent = save.coins;
+  $("buy-flash").disabled = save.coins < 200;
+  $("buy-flash").textContent = `Mua bóng đèn magie · 200 xu (đang có ${save.flashes})`;
+  const box = $("diffs"); box.innerHTML = "";
+  for (const [key, d] of Object.entries(DIFFS)) {
+    const locked = save.normalWins < d.need;
+    const b = document.createElement("button");
+    b.className = "diff"; b.style.setProperty("--c", d.color); b.disabled = locked;
+    b.innerHTML = `<span class="name">${d.name}</span><span class="meta">${d.monsters} quái mỗi phòng · Thưởng ${d.reward} xu</span><span class="meta">${locked ? `Thắng Thường ${d.need} lần để mở (${save.normalWins}/${d.need})` : save.best[key] ? `Kỷ lục ${fmtTime(save.best[key])}` : "Bấm để vào tàu"}</span>`;
+    b.addEventListener("click", () => startRun(key));
+    box.appendChild(b);
+  }
+  if (isTouch) $("keys").innerHTML = '<kbd>Cần trái</kbd><span>Di chuyển</span><kbd>Nhảy</kbd><span>Nhảy qua khe nước, hoặc leo lên khi đang dưới nước</span><kbd>Dùng</kbd><span>Nhặt gỗ, kéo cầu dao, giữ để mở van</span><kbd>Ném</kbd><span>Ném mảnh gỗ ra trước mặt làm mồi nhử</span>';
+}
+
+function toMenu() { state = "menu"; setHud(false); startRun("easy", true); renderMenu(); showScreen("menu"); }
+function togglePause() {
+  if (state === "playing") { state = "paused"; showScreen("pause"); $("resume").focus(); }
+  else if (state === "paused") { state = "playing"; showScreen(null); }
+}
+function toggleMute() { const m = audio.toggle(); $("mute-btn").textContent = m ? "Âm thanh: tắt" : "Âm thanh: bật"; }
+
+$("buy-flash").addEventListener("click", () => { if (save.coins >= 200) { save.coins -= 200; save.flashes++; persist(); renderMenu(); } });
+$("resume").addEventListener("click", togglePause);
+$("pause-btn").addEventListener("click", togglePause);
+$("mute-btn").addEventListener("click", toggleMute);
+$("quit").addEventListener("click", toMenu);
+$("to-menu").addEventListener("click", toMenu);
+$("again").addEventListener("click", () => startRun(diffKey));
+
+// ---------------------------------------------------------------------------
+// Vòng lặp
+// ---------------------------------------------------------------------------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (state === "scare" && now >= scareUntil) afterScare();
+  if (state === "playing" || state === "menu") update(dt);
+  pressed.clear();
+  if (rooms.length) render();
+  if (state === "playing") updateHud();
+  requestAnimationFrame(frame);
+}
+toMenu();
+requestAnimationFrame(frame);
+</script>
