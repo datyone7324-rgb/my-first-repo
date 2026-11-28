@@ -20,6 +20,10 @@ Tài liệu thiết kế đầy đủ (luật, quái, 9 phòng, kiếm tiền, l
 
 Toàn bộ map được dựng bằng code, nên không cần file `.rbxl` nào ngoài source.
 
+## Bản chơi trên trình duyệt
+
+`web/index.html` là một bản làm lại của game, nhìn từ trên xuống, chơi một người với 3 mạng. Bản này giữ luật bóng, 4 phòng và quái giống bản Roblox. Mở file bằng trình duyệt là chơi được, không cần cài gì. Điều khiển bằng bàn phím (W A S D, Space, E, F, Q) hoặc cần điều khiển và nút trên màn hình cảm ứng.
+
 ## Chạy thử trong Roblox Studio
 
 ### Cách đơn giản nhất (không cần biết code)
