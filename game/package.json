@@ -1,0 +1,17 @@
+{
+  "name": "last-crossing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Last Crossing - a flooded-supermarket horror platformer (Three.js)",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "serve": "npx --yes http-server dist -p 8080 -c-1"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.20.2"
+  }
+}
